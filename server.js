@@ -9,24 +9,18 @@ console.log(
 
 const http  = require('http');
 const https = require('https');
-const fs    = require('fs');
-const path  = require('path');
+const store = require('./src/store');
 
-const PORT      = 3000;
-const DATA_FILE = path.join(__dirname, 'data', 'tasks.json');
+const PORT = process.env.PORT || 3000;
 
 // ─── Storage helpers ─────────────────────────────────────────
 
 function readData() {
-  try {
-    return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-  } catch {
-    return [];
-  }
+  return store.read('tasks');
 }
 
 function writeData(data) {
-  fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
+  store.write('tasks', data);
 }
 
 // ─── HTTP helpers ────────────────────────────────────────────
@@ -322,17 +316,12 @@ async function router(req, res) {
 
 // ─── Start server ─────────────────────────────────────────────
 
-// Buat direktori data jika belum ada
-if (!fs.existsSync(path.join(__dirname, 'data'))) {
-  fs.mkdirSync(path.join(__dirname, 'data'));
-}
-// Inisialisasi file JSON jika belum ada
-if (!fs.existsSync(DATA_FILE)) {
-  writeData([]);
+const server = http.createServer(router);
+if (require.main === module) {
+  server.listen(PORT, () => {
+    console.log(`\n  Server aktif → http://localhost:${PORT}`);
+    console.log('  Tekan Ctrl+C untuk menghentikan server.\n');
+  });
 }
 
-const server = http.createServer(router);
-server.listen(PORT, () => {
-  console.log(`\n  Server aktif → http://localhost:${PORT}`);
-  console.log('  Tekan Ctrl+C untuk menghentikan server.\n');
-});
+module.exports = server;

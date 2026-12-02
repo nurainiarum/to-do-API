@@ -135,19 +135,24 @@ test('CRUD /v2/tasks, relasi courseId, dan filter', async () => {
   assert.equal(badCourseRes.status, 400);
   assert.ok(badCourseRes.body.error);
 
-  // POST task valid -> 201 + Location
+  // POST task valid (dengan deadline objek /v2) -> 201 + Location
   const createTaskRes = await request('POST', '/v2/tasks', {
     title: 'Tugas uji integrasi REST',
     description: 'Menguji relasi courseId dan filter',
     courseId: 2,
     priority: 'high',
-    deadline: '2026-12-28',
+    deadline: { date: '2026-12-28' },
     tags: ['test'],
   });
   assert.equal(createTaskRes.status, 201);
   const taskId = createTaskRes.body.data.id;
   assert.equal(createTaskRes.headers.location, `/v2/tasks/${taskId}`);
   assert.equal(createTaskRes.body.data.courseId, 2);
+  assert.deepEqual(createTaskRes.body.data.deadline, {
+    date: '2026-12-28',
+    isHoliday: false,
+    holidayName: null,
+  });
 
   // GET filter ?courseId=2
   const filterRes = await request('GET', '/v2/tasks?courseId=2');

@@ -8,6 +8,7 @@ const {
   extractDeadlineDate,
   validateTask,
 } = require('../validate');
+const { V1_HEADERS, toV1, toV2Task, wrapV2 } = require('../versions');
 
 function generateId() {
   return `task-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
@@ -40,10 +41,7 @@ function fetchHolidays(year) {
   });
 }
 
-/**
- * Mengambil daftar tugas dengan filter opsional ?status=, ?priority=, dan ?courseId=.
- */
-exports.list = async (req, res) => {
+function filterTasks(req) {
   const urlObj = new URL(req.url, 'http://localhost');
   const status = urlObj.searchParams.get('status');
   const priority = urlObj.searchParams.get('priority');
@@ -54,15 +52,70 @@ exports.list = async (req, res) => {
   if (priority) result = result.filter((t) => t.priority === priority);
   if (courseId) result = result.filter((t) => String(t.courseId) === String(courseId));
 
-  return send(res, 200, {
-    data: result,
-    total: result.length,
+  return {
+    result,
     filters: {
       status: status || null,
       priority: priority || null,
       courseId: courseId || null,
     },
-  });
+  };
+}
+
+/**
+ * Mengambil daftar tugas versi /v1 (bentuk data lama + header Sunset & Deprecation).
+ */
+exports.listV1 = async (req, res) => {
+  const { result, filters } = filterTasks(req);
+  const v1Data = result.map(toV1);
+
+  return send(
+    res,
+    200,
+    {
+      success: true,
+      total: v1Data.length,
+      filters: {
+        status: filters.status,
+        priority: filters.priority,
+      },
+      data: v1Data,
+    },
+    V1_HEADERS
+  );
+};
+
+/**
+ * Mengambil detail satu tugas versi /v1 berdasarkan id.
+ */
+exports.getByIdV1 = async (req, res, params) => {
+  const task = store.read('tasks').find((t) => t.id === params.id);
+  if (!task) {
+    return send(
+      res,
+      404,
+      { error: `Tugas dengan id '${params.id}' tidak ditemukan` },
+      V1_HEADERS
+    );
+  }
+  return send(res, 200, { success: true, data: toV1(task) }, V1_HEADERS);
+};
+
+/**
+ * Mengambil daftar tugas dengan filter opsional ?status=, ?priority=, dan ?courseId=.
+ */
+exports.list = async (req, res) => {
+  const { result, filters } = filterTasks(req);
+  const v2Data = result.map(toV2Task);
+
+  return send(
+    res,
+    200,
+    wrapV2(v2Data, {
+      total: v2Data.length,
+      filters,
+    })
+  );
 };
 
 /**
@@ -73,7 +126,7 @@ exports.getById = async (req, res, params) => {
   if (!task) {
     return send(res, 404, { error: `Tugas dengan id '${params.id}' tidak ditemukan` });
   }
-  return send(res, 200, { data: task });
+  return send(res, 200, wrapV2(toV2Task(task)));
 };
 
 /**
@@ -87,13 +140,15 @@ exports.deadlineInfo = async (req, res, params) => {
 
   const dateStr = extractDeadlineDate(task.deadline);
   if (!dateStr) {
-    return send(res, 200, {
-      data: {
+    return send(
+      res,
+      200,
+      wrapV2({
         task: { id: task.id, title: task.title },
         message: 'Tugas ini tidak memiliki deadline yang ditentukan',
         holidayInfo: null,
-      },
-    });
+      })
+    );
   }
 
   const deadlineDate = new Date(dateStr);
@@ -103,14 +158,16 @@ exports.deadlineInfo = async (req, res, params) => {
   try {
     holidays = await fetchHolidays(year);
   } catch (err) {
-    return send(res, 200, {
-      data: {
+    return send(
+      res,
+      200,
+      wrapV2({
         task: { id: task.id, title: task.title, deadline: dateStr },
         holidayInfo: null,
         warning: `Tidak dapat mengambil data hari libur: ${err.message}`,
         source: 'Nager.Date Public Holiday API (date.nager.at)',
-      },
-    });
+      })
+    );
   }
 
   const match = holidays.find((h) => h.date === dateStr);
@@ -121,16 +178,18 @@ exports.deadlineInfo = async (req, res, params) => {
     .slice(0, 3)
     .map(({ diff, ...rest }) => rest);
 
-  return send(res, 200, {
-    data: {
+  return send(
+    res,
+    200,
+    wrapV2({
       task: { id: task.id, title: task.title, deadline: dateStr, status: task.status },
       isHoliday: Boolean(match),
       holidayName: match ? match.localName : null,
       warning: match ? `Deadline jatuh pada hari libur nasional: ${match.localName}` : null,
       nearbyHolidaysIndonesia: nearbyHolidays,
       source: `Nager.Date Public Holiday API — Hari Libur Nasional Indonesia ${year}`,
-    },
-  });
+    })
+  );
 };
 
 /**
@@ -173,7 +232,7 @@ exports.create = async (req, res, params, ctx) => {
   return send(
     res,
     201,
-    { data: newTask },
+    wrapV2(toV2Task(newTask), { message: 'Tugas berhasil dibuat' }),
     { Location: `/v2/tasks/${newTask.id}` }
   );
 };
@@ -224,7 +283,11 @@ exports.update = async (req, res, params) => {
   };
 
   store.write('tasks', tasks);
-  return send(res, 200, { data: tasks[index] });
+  return send(
+    res,
+    200,
+    wrapV2(toV2Task(tasks[index]), { message: 'Tugas berhasil diperbarui' })
+  );
 };
 
 /**
@@ -240,8 +303,9 @@ exports.remove = async (req, res, params) => {
   const [deleted] = tasks.splice(index, 1);
   store.write('tasks', tasks);
 
-  return send(res, 200, {
-    message: 'Tugas berhasil dihapus',
-    data: deleted,
-  });
+  return send(
+    res,
+    200,
+    wrapV2(toV2Task(deleted), { message: 'Tugas berhasil dihapus' })
+  );
 };

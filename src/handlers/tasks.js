@@ -8,6 +8,7 @@ const {
   extractDeadlineDate,
   validateTask,
 } = require('../validate');
+const { V1_HEADERS, toV1 } = require('../versions');
 
 function generateId() {
   return `task-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
@@ -40,10 +41,7 @@ function fetchHolidays(year) {
   });
 }
 
-/**
- * Mengambil daftar tugas dengan filter opsional ?status=, ?priority=, dan ?courseId=.
- */
-exports.list = async (req, res) => {
+function filterTasks(req) {
   const urlObj = new URL(req.url, 'http://localhost');
   const status = urlObj.searchParams.get('status');
   const priority = urlObj.searchParams.get('priority');
@@ -54,14 +52,65 @@ exports.list = async (req, res) => {
   if (priority) result = result.filter((t) => t.priority === priority);
   if (courseId) result = result.filter((t) => String(t.courseId) === String(courseId));
 
-  return send(res, 200, {
-    data: result,
-    total: result.length,
+  return {
+    result,
     filters: {
       status: status || null,
       priority: priority || null,
       courseId: courseId || null,
     },
+  };
+}
+
+/**
+ * Mengambil daftar tugas versi /v1 (bentuk data lama + header Sunset & Deprecation).
+ */
+exports.listV1 = async (req, res) => {
+  const { result, filters } = filterTasks(req);
+  const v1Data = result.map(toV1);
+
+  return send(
+    res,
+    200,
+    {
+      success: true,
+      total: v1Data.length,
+      filters: {
+        status: filters.status,
+        priority: filters.priority,
+      },
+      data: v1Data,
+    },
+    V1_HEADERS
+  );
+};
+
+/**
+ * Mengambil detail satu tugas versi /v1 berdasarkan id.
+ */
+exports.getByIdV1 = async (req, res, params) => {
+  const task = store.read('tasks').find((t) => t.id === params.id);
+  if (!task) {
+    return send(
+      res,
+      404,
+      { error: `Tugas dengan id '${params.id}' tidak ditemukan` },
+      V1_HEADERS
+    );
+  }
+  return send(res, 200, { success: true, data: toV1(task) }, V1_HEADERS);
+};
+
+/**
+ * Mengambil daftar tugas dengan filter opsional ?status=, ?priority=, dan ?courseId=.
+ */
+exports.list = async (req, res) => {
+  const { result, filters } = filterTasks(req);
+
+  return send(res, 200, {
+    data: result,
+    total: result.length,
+    filters,
   });
 };
 

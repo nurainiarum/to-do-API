@@ -1,92 +1,103 @@
 [
   {
     "id": "task-utama-kelompok1",
-    "title": "Kerjakan laporan Rekayasa API",
-    "description": "Sudah mulai dikerjakan bersama anggota kelompok",
+    "courseId": 1,
+    "ownerId": "user-mahasiswa1",
+    "title": "Kerjakan proyek akhir Rekayasa API",
+    "description": "Menyusun arsitektur modular RESTful API v1/v2 dan integrasi GraphQL untuk kelompok 1",
     "priority": "high",
     "status": "in-progress",
-    "deadline": "2026-10-29",
+    "deadline": "2026-12-25",
     "tags": [
       "laporan",
-      "kuliah",
+      "proyek",
       "kelompok"
     ],
     "createdAt": "2026-10-25T07:11:42.527Z",
-    "updatedAt": "2026-11-10T03:34:39.301Z"
+    "updatedAt": "2026-12-01T08:00:00.000Z"
   },
   {
     "id": "task-1793271936166-472",
-    "title": "Kerjakan laporan Rekayasa API",
-    "description": "Sudah mulai dikerjakan bersama anggota kelompok",
+    "courseId": 2,
+    "ownerId": "user-mahasiswa1",
+    "title": "Normalisasi skema ERD Basis Data",
+    "description": "Menyelesaikan normalisasi hingga 3NF untuk studi kasus sistem akademik Untad",
     "priority": "high",
     "status": "in-progress",
-    "deadline": "2026-10-29",
+    "deadline": "2026-12-10",
     "tags": [
-      "laporan",
-      "kuliah",
-      "kelompok"
+      "praktikum",
+      "erd",
+      "sql"
     ],
     "createdAt": "2026-10-29T11:05:36.167Z",
-    "updatedAt": "2026-10-29T11:05:36.251Z"
+    "updatedAt": "2026-11-28T09:15:00.000Z"
   },
   {
     "id": "task-1793274936099-73",
-    "title": "Kerjakan laporan Rekayasa API",
-    "description": "Sudah mulai dikerjakan bersama anggota kelompok",
-    "priority": "high",
-    "status": "in-progress",
-    "deadline": "2026-10-29",
+    "courseId": 3,
+    "ownerId": "user-mahasiswa2",
+    "title": "Digitasi peta tematik Kota Palu",
+    "description": "Mengolah layer batas kecamatan Kota Palu pada QGIS untuk laporan praktikum GIS",
+    "priority": "medium",
+    "status": "pending",
+    "deadline": "2026-12-14",
     "tags": [
-      "laporan",
-      "kuliah",
-      "kelompok"
+      "gis",
+      "praktikum",
+      "qgis"
     ],
     "createdAt": "2026-10-29T11:55:36.100Z",
-    "updatedAt": "2026-10-29T11:55:36.210Z"
+    "updatedAt": "2026-11-29T10:00:00.000Z"
   },
   {
     "id": "task-1793275854921-870",
-    "title": "Kerjakan laporan Rekayasa API",
-    "description": "Buat laporan PDF proyek kelompok Sub-CPMK 4",
-    "priority": "high",
+    "courseId": 4,
+    "ownerId": "user-mahasiswa1",
+    "title": "Evaluasi heuristik prototipe IMK",
+    "description": "Menyusun laporan evaluasi usability dan wireframe aplikasi tugas mahasiswa",
+    "priority": "medium",
     "status": "pending",
-    "deadline": "2026-10-29",
+    "deadline": "2026-12-18",
     "tags": [
-      "laporan",
-      "kuliah",
-      "kelompok"
+      "imk",
+      "ui-ux",
+      "laporan"
     ],
     "createdAt": "2026-10-29T12:10:54.921Z",
-    "updatedAt": "2026-10-29T12:10:54.921Z"
+    "updatedAt": "2026-11-30T04:20:00.000Z"
   },
   {
     "id": "task-1794280386667-705",
-    "title": "Kerjakan laporan Rekayasa API",
-    "description": "Buat laporan PDF proyek kelompok Sub-CPMK 4",
+    "courseId": 5,
+    "ownerId": "user-mahasiswa2",
+    "title": "Dokumentasi SRS proyek RPL",
+    "description": "Melengkapi diagram use case dan sequence diagram untuk bab spesifikasi kebutuhan",
     "priority": "high",
-    "status": "pending",
-    "deadline": "2026-10-29",
+    "status": "in-progress",
+    "deadline": "2026-12-20",
     "tags": [
-      "laporan",
-      "kuliah",
-      "kelompok"
+      "rpl",
+      "uml",
+      "uas"
     ],
     "createdAt": "2026-11-10T03:13:06.668Z",
-    "updatedAt": "2026-11-10T03:13:06.668Z"
+    "updatedAt": "2026-12-01T02:00:00.000Z"
   },
   {
     "id": "task-1794281855951-316",
-    "title": "Kerjakan laporan Rekayasa API",
-    "description": "Buat laporan PDF proyek kelompok Sub-CPMK 4",
-    "priority": "high",
+    "courseId": 6,
+    "ownerId": "user-mahasiswa1",
+    "title": "Rangkuman materi pipelining prosesor",
+    "description": "Persiapan kuis akhir Arsitektur dan Organisasi Komputer",
+    "priority": "low",
     "status": "pending",
-    "deadline": "2026-10-29",
+    "deadline": "2026-12-22",
     "tags": [
-      "laporan",
-      "kuliah",
-      "kelompok"
+      "arsikom",
+      "kuis"
     ],
     "createdAt": "2026-11-10T03:37:35.951Z",
-    "updatedAt": "2026-11-10T03:37:35.951Z"
+    "updatedAt": "2026-12-01T03:30:00.000Z"
   }
 ]

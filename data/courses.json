@@ -1,0 +1,44 @@
+[
+  {
+    "id": 1,
+    "kode": "F09252013",
+    "nama": "Rekayasa API",
+    "dosen": "Tim Dosen Rekayasa API",
+    "semester": 3
+  },
+  {
+    "id": 2,
+    "kode": "F09252014",
+    "nama": "Basis Data",
+    "dosen": "Tim Dosen Basis Data",
+    "semester": 3
+  },
+  {
+    "id": 3,
+    "kode": "F09252015",
+    "nama": "Sistem Informasi Geografis",
+    "dosen": "Tim Dosen GIS",
+    "semester": 3
+  },
+  {
+    "id": 4,
+    "kode": "F09252016",
+    "nama": "Interaksi Manusia dan Komputer",
+    "dosen": "Tim Dosen IMK",
+    "semester": 3
+  },
+  {
+    "id": 5,
+    "kode": "F09252017",
+    "nama": "Rekayasa Perangkat Lunak",
+    "dosen": "Tim Dosen RPL",
+    "semester": 3
+  },
+  {
+    "id": 6,
+    "kode": "F09252018",
+    "nama": "Arsitektur dan Organisasi Komputer",
+    "dosen": "Tim Dosen Arsikom",
+    "semester": 3
+  }
+]

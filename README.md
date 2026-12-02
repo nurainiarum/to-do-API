@@ -1,69 +1,235 @@
-# 📋 Todo API: Manajemen Tugas Berbasis RESTful API
+# To-do Manager API — Mahasiswa Teknik Informatika Untad
 
-[![CI Status](https://github.com/nurainiarum/to-do-API/actions/workflows/ci.yml/badge.svg)](https://github.com/nurainiarum/to-do-API/actions)
+RESTful & GraphQL API untuk manajemen tugas kuliah per mata kuliah bagi mahasiswa Teknik Informatika Universitas Tadulako (Untad), dilengkapi integrasi info hari libur nasional (Nager.Date) dan prakiraan cuaca Kota Palu (Open-Meteo).
 
-> **Mata Kuliah: Rekayasa API (F09252013)**  
-> **Kelompok 1:**  
-> 1. Nur'aini Asmaningrum (F5512520081) — *Penyusun Workflow CI*  
-> 2. Muh. Zarhan Ali (F5512520087) — *Penguji (Tester) & Pembuat Skenario Gagal*  
-> 3. Dimas Maulana Yusuf (F5512520085) — *Dokumentasi & Pelaporan*  
-> 4. Sean Christian Korompu (F5512520095) — *Koordinator & Manajemen Repositori*  
+> **Mata Kuliah:** Rekayasa API (F09252013) — Final Project (Sub-CPMK 5)  
+> **Kelompok 1**
 
 ---
 
-## 📖 Deskripsi Proyek
-Aplikasi **Todo API** merupakan RESTful web service untuk manajemen tugas harian yang dibangun menggunakan arsitektur modular Node.js murni (*native HTTP & FS module*). API ini menyediakan operasi CRUD (Create, Read, Update, Delete) data tugas secara persisten pada file `data/tasks.json` serta integrasi pengecekan hari libur nasional via Public API Nager.Date.
+## Prasyarat
 
-> **Catatan Tahap Build:**  
-> Proyek ini menggunakan bahasa pemrograman JavaScript pada runtime Node.js yang bersifat *interpreted*, sehingga tidak memerlukan tahap kompilasi/build biner terpisah. Tahap *Build & Verification* dipenuhi melalui verifikasi instalasi dependensi (`npm ci`) dan eksekusi pengujian otomatis (`npm test`).
-
----
-
-## 🛠️ Cara Menjalankan di Lokal
-
-### 1. Prasyarat Lingkungan
-- Node.js versi 20 LTS atau yang lebih baru
-- NPM versi 10 atau yang lebih baru
-
-### 2. Instalasi Dependensi
-```bash
-npm ci
-```
-
-### 3. Menjalankan Server API
-```bash
-npm start
-# atau: node server.js
-```
-Server akan aktif di `http://localhost:3000`.
-
-### 4. Menjalankan Pengujian Otomatis (Unit Test)
-```bash
-npm test
-```
-Perintah ini akan menjalankan 5 skenario pengujian integritas database, validasi format data, aturan validasi judul, dan status tugas menggunakan test runner bawaan Node.js (`node --test`).
-
-### 5. Pengujian dengan Client Console
-```bash
-node client.js
-```
+- **Node.js** versi **20** atau lebih baru (disarankan `>= 20.6` agar mendukung `--env-file`)
+- **npm** versi 10 atau lebih baru
 
 ---
 
-## ⚙️ Penjelasan Pipeline CI (.github/workflows/ci.yml)
+## Instalasi dan Menjalankan
 
-Pipeline Continuous Integration (CI) pada GitHub Actions dikonfigurasi untuk menguji setiap perubahan kode secara otomatis:
+1. Pasang dependensi (atau verifikasi lockfile):
+   ```bash
+   npm ci
+   ```
+2. Salin berkas contoh environment menjadi `.env` lalu isi nilainya (`API_KEY`, `JWT_SECRET`, `PORT`):
+   ```bash
+   # Linux / macOS
+   cp .env.example .env
 
-1. **Trigger / Pemicu:**
-   - `push` ke branch `main`: Memvalidasi stabilitas kode pada cabang utama.
-   - `pull_request` ke branch `main`: Menguji usulan perubahan kode sebelum digabungkan (*merge*).
+   # Windows (PowerShell / CMD)
+   copy .env.example .env
+   ```
+3. Jalankan server API:
+   ```bash
+   npm start
+   # atau dengan memuat .env langsung di Node 20.6+:
+   node --env-file=.env server.js
+   ```
+   Server berjalan di `http://localhost:3000` (atau sesuai `PORT` pada `.env`).
+4. Jalankan pengujian otomatis:
+   ```bash
+   npm test
+   ```
 
-2. **Lingkungan Runner:**
-   - Sistem Operasi: `ubuntu-latest`
-   - Runtime: Node.js versi 20 LTS dengan fitur *caching* dependensi npm.
+---
 
-3. **Tahapan Pekerjaan (Job Steps):**
-   - **Checkout Repository:** Mengambil kode sumber dari repositori menggunakan `actions/checkout@v4`.
-   - **Setup Node.js:** Menyiapkan runtime Node.js 20 menggunakan `actions/setup-node@v4`.
-   - **Install Dependensi:** Menjalankan `npm ci` untuk instalasi dependensi yang bersih, cepat, dan deterministik.
-   - **Jalankan Unit Test:** Menjalankan `npm test` untuk memverifikasi seluruh skenario pengujian passed (Exit Code 0).
+## Kontrak Resource
+
+### 1. `courses` (`data/courses.json`)
+| Field | Tipe | Wajib | Keterangan |
+| :--- | :--- | :--- | :--- |
+| `id` | `number` | Ya | Identifier unik mata kuliah |
+| `kode` | `string` | Ya | Kode mata kuliah (unik), misal `F09252013` |
+| `nama` | `string` | Ya | Nama mata kuliah |
+| `dosen` | `string` | Ya | Nama dosen pengampu |
+| `semester` | `number` | Ya | Semester perkuliahan |
+
+### 2. `tasks` (`data/tasks.json`)
+| Field | Tipe | Wajib | Keterangan |
+| :--- | :--- | :--- | :--- |
+| `id` | `string` | Ya | Identifier unik tugas (`task-<timestamp>-<rand>`) |
+| `courseId` | `number` | Ya | Referensi ke `courses.id` |
+| `ownerId` | `string` | Ya | ID pemilik tugas (`users.id`) |
+| `title` | `string` | Ya | Judul tugas |
+| `description` | `string` | Tidak | Deskripsi detail tugas (default `""`) |
+| `priority` | `string` | Tidak | `low` \| `medium` \| `high` (default `medium`) |
+| `status` | `string` | Tidak | `pending` \| `in-progress` \| `done` (default `pending`) |
+| `deadline` | `object \| string \| null` | Tidak | Pada `/v2`: `{ date, isHoliday, holidayName }`; pada `/v1` & penyimpanan: string `YYYY-MM-DD` atau `null` |
+| `tags` | `string[]` | Tidak | Daftar tag kategori tugas |
+| `createdAt` | `string` | Ya | Timestamp ISO 8601 saat dibuat |
+| `updatedAt` | `string` | Ya | Timestamp ISO 8601 saat terakhir diubah |
+
+### 3. `users` (`data/users.json` — internal, tidak di-commit ke Git)
+| Field | Tipe | Keterangan |
+| :--- | :--- | :--- |
+| `id` | `string` | Identifier unik pengguna |
+| `username` | `string` | Nama pengguna untuk login |
+| `passwordHash` | `string` | Hash password dengan salt (`scrypt`) |
+| `role` | `string` | Peran akses (`admin` atau `mahasiswa`) |
+
+---
+
+## Daftar Endpoint
+
+### Endpoint `/v2` (Utama)
+| Metode | Path | Role | Keterangan |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/v2/auth/login` | Publik (API Key) | Login pengguna dan mengembalikan JWT token |
+| `GET` | `/v2/courses` | API Key | Mengambil daftar semua mata kuliah |
+| `GET` | `/v2/courses/:id` | API Key | Mengambil detail mata kuliah berdasarkan `id` |
+| `POST` | `/v2/courses` | `admin` | Menambahkan mata kuliah baru (`201` + header `Location`, `409` jika `kode` bentrok) |
+| `PUT` | `/v2/courses/:id` | `admin` | Memperbarui data mata kuliah |
+| `DELETE` | `/v2/courses/:id` | `admin` | Menghapus mata kuliah (`200`, atau `409` jika masih dipakai oleh `tasks`) |
+| `GET` | `/v2/tasks` | API Key | Mengambil daftar tugas; mendukung filter `?status=`, `?priority=`, `?courseId=` |
+| `GET` | `/v2/tasks/:id` | API Key | Mengambil detail tugas berdasarkan `id` |
+| `GET` | `/v2/tasks/:id/deadline-info` | API Key | Info hari libur nasional (Nager.Date) dan prakiraan cuaca Palu (Open-Meteo) |
+| `POST` | `/v2/tasks` | `mahasiswa`, `admin` | Membuat tugas baru (`201` + header `Location`, `400` jika `courseId` tidak ditemukan) |
+| `PUT` | `/v2/tasks/:id` | `mahasiswa` (milik sendiri), `admin` | Memperbarui tugas berdasarkan `id` |
+| `DELETE` | `/v2/tasks/:id` | `mahasiswa` (milik sendiri), `admin` | Menghapus tugas berdasarkan `id` (`200` JSON) |
+
+### Endpoint `/v1` (Deprecated)
+Semua response `/v1` menyertakan header `Sunset: Thu, 31 Dec 2026 23:59:59 GMT`, `Deprecation: true`, dan `Link: </v2/tasks>; rel="successor-version"`.
+
+| Metode | Path | Role | Keterangan |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/v1/tasks` | API Key | Mengambil daftar tugas dalam format data lama (`/v1`) |
+| `GET` | `/v1/tasks/:id` | API Key | Mengambil detail tugas berdasarkan `id` dalam format data lama (`/v1`) |
+
+### Endpoint GraphQL
+| Metode | Path | Role | Keterangan |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/graphql` | API Key (Query) / Token (Mutation) | Eksekusi query dan mutation GraphQL untuk `courses` dan `tasks` |
+
+---
+
+## Breaking Change `/v2`
+
+Dibandingkan `/v1`, versi `/v2` menerapkan perubahan struktur respons yang tidak kompatibel ke belakang (*breaking change*):
+1. **Field `deadline` berubah menjadi objek:**
+   - `/v1`: `"deadline": "2026-10-29"` (string tanggal atau `null`)
+   - `/v2`: `"deadline": { "date": "2026-10-29", "isHoliday": false, "holidayName": null }` (atau `null` jika tugas tidak memiliki deadline)
+2. **Pembungkusan response `{ data, meta }`:**
+   - `/v2` membungkus seluruh payload sukses ke dalam format `{ "data": ..., "meta": { ... } }` (misalnya `total`, `filters`, `version`), sedangkan `/v1` mempertahankan bentuk respons lama tanpa wrapper `{ data, meta }`.
+
+### Aturan Relasi & Penghapusan Data
+- Setiap pembuatan atau pembaruan `task` yang menyertakan `courseId` harus merujuk ke `id` yang valid pada `data/courses.json` (jika tidak ada, server mengembalikan `400`).
+- `DELETE /v2/courses/:id` mengembalikan **`200`** jika berhasil dihapus, dan menolak dengan **`409 Conflict`** apabila masih terdapat `task` yang merujuk ke `courseId` tersebut (mencegah *orphan task*).
+- `DELETE /v2/tasks/:id` mengembalikan **`200`** beserta data tugas yang dihapus.
+
+---
+
+## Format Error
+
+Seluruh respons error (4xx dan 5xx) menggunakan satu format seragam beserta kode status HTTP yang sesuai:
+
+```json
+{
+  "error": "pesan singkat"
+}
+```
+
+---
+
+## Header Wajib
+
+| Header | Nilai | Keterangan |
+| :--- | :--- | :--- |
+| `x-api-key` | `<API_KEY dari .env>` | Wajib di semua request |
+| `Authorization` | `Bearer <token>` | Wajib untuk endpoint terlindungi (buat/ubah/hapus dan akses khusus role) |
+
+---
+
+## Kode Status HTTP yang Dipakai
+
+| Kode | Arti | Penggunaan |
+| :--- | :--- | :--- |
+| `200` | OK | `GET`, `PUT`, dan `DELETE` berhasil |
+| `201` | Created | `POST` berhasil membuat resource baru (disertai header `Location`) |
+| `400` | Bad Request | JSON tidak valid atau validasi input gagal (misal `title` kosong, `courseId` tidak ada) |
+| `401` | Unauthorized | `x-api-key` tidak ada/salah, atau JWT token tidak valid/kedaluwarsa |
+| `403` | Forbidden | Token valid tetapi role atau kepemilikan tidak berhak mengakses resource |
+| `404` | Not Found | Endpoint atau resource ID tidak ditemukan |
+| `405` | Method Not Allowed | Path cocok tetapi metode HTTP tidak diizinkan (disertai header `Allow`) |
+| `409` | Conflict | Konflik data, misal `kode` course duplikat atau menghapus course yang masih dipakai task |
+
+---
+
+## Akun Uji
+
+Akun uji tidak disimpan atau di-commit dengan password asli ke repositori (`data/users.json` diabaikan oleh `.gitignore`). Buat akun uji secara lokal menggunakan skrip `buat-user.js`:
+
+```bash
+node buat-user.js
+```
+
+Daftar akun uji yang digunakan saat pengujian lokal dan demo:
+
+| Username | Role | Keterangan |
+| :--- | :--- | :--- |
+| `admin` | `admin` | Pengelola mata kuliah (`courses`) dan seluruh tugas |
+| `mahasiswa1` | `mahasiswa` | Mahasiswa pengelola tugas miliknya sendiri |
+| `mahasiswa2` | `mahasiswa` | Mahasiswa kedua untuk pengujian isolasi kepemilikan (403) |
+
+---
+
+## Struktur Folder
+
+```text
+to-do-API/
+├── .github/workflows/ci.yml   # Pipeline CI GitHub Actions (npm ci + npm test)
+├── console/                   # Aplikasi client console
+├── data/                      # Penyimpanan data JSON (tasks.json, courses.json)
+├── docs/                      # Spesifikasi OpenAPI dan dokumentasi proyek
+├── postman/                   # Koleksi uji dan environment Postman / Bruno
+├── src/
+│   ├── store.js               # Utilitas baca/tulis berkas JSON di data/
+│   ├── http-utils.js          # Helper send() JSON dan readBody()
+│   ├── validate.js            # Validasi payload task dan course
+│   ├── router.js              # Pendaftaran route dan matching (404 & 405 Allow)
+│   ├── routes.js              # Daftar seluruh endpoint API (/v1, /v2, /graphql)
+│   ├── versions.js            # Transformasi toV1, wrapper wrapV2, dan header Sunset
+│   └── handlers/
+│       ├── courses.js         # Handler CRUD resource courses
+│       └── tasks.js           # Handler CRUD resource tasks dan relasi courseId
+├── test/                      # Pengujian otomatis (node --test)
+├── .env.example               # Template variabel environment (tanpa nilai rahasia)
+├── .gitignore                 # Mengabaikan node_modules/, .env, dan data/users.json
+├── package.json
+├── README.md
+└── server.js                  # Entry point HTTP server
+```
+
+---
+
+## Alur Git
+
+1. **Branch per fitur:** Semua pekerjaan dilakukan pada branch terpisah dari `main` (`chore/*`, `feature/*`, `fix/*`, `docs/*`). Dilarang commit langsung ke `main` setelah setup awal.
+2. **Pull Request & Review:** Setiap branch diajukan melalui Pull Request ke `main` dan wajib ditinjau oleh pasangan reviewer sebelum digabung.
+3. **Merge Commit:** Penggabungan PR menggunakan **Create a merge commit** (bukan squash/rebase) agar riwayat commit per anggota tetap tercatat.
+4. **Konvensi Pesan Commit:** Mengikuti format Conventional Commits:
+   - `feat(scope): ...` — penambahan fitur baru
+   - `fix(scope): ...` — perbaikan bug
+   - `refactor: ...` — restrukturisasi kode tanpa mengubah perilaku
+   - `docs: ...` — pembaruan dokumentasi / README / OpenAPI
+   - `test: ...` — penambahan atau pembaruan unit test
+   - `chore: ...` — konfigurasi proyek, repo, atau dependensi
+
+---
+
+## Anggota dan Peran
+
+| Nama | Stambuk | Bagian | Branch |
+| :--- | :--- | :--- | :--- |
+| Nur'aini Asmaningrum | F5512520081 | Koordinator, Setup Repo & Kontrak, Kerangka REST (`courses`, relasi, router), Versioning `/v1` & `/v2`, Rilis `v1.0.0` | `chore/setup-final-project`, `feature/rest-core`, `feature/versioning` |
+| Muh. Zarhan Ali | F5512520087 | Keamanan (API Key, Auth Login, JWT/Token, Hash Password, Role & Ownership Guard), Review PR Nur'aini | `feature/auth` |
+| Dimas Maulana Yusuf | F5512520085 | Integrasi Public API (Nager.Date & Open-Meteo Palu) dan GraphQL (`POST /graphql`) | `feature/public-api-graphql` |
+| Sean Christian Korompu | F5512520095 | Dokumentasi OpenAPI (Swagger) `/v1` & `/v2`, Koleksi Uji & Runner (Postman/Bruno), Client Console | `feature/docs-testing` |

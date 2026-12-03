@@ -112,6 +112,78 @@ test('GET /v2/tasks mengembalikan bentuk baru { data, meta } dan deadline objek'
   assert.ok('holidayName' in res.body.data[0].deadline);
 });
 
+test('GET /v2/tasks/:id/deadline-info menggabungkan holiday dan weather dengan fallback', async () => {
+  const originalFetch = global.fetch;
+  const requests = [];
+  global.fetch = async (url) => {
+    const requestUrl = String(url);
+    requests.push(requestUrl);
+    if (requestUrl.includes('date.nager.at')) {
+      return { ok: false };
+    }
+    return {
+      ok: true,
+      json: async () => ({
+        daily: {
+          time: ['2026-12-25'],
+          weather_code: [2],
+          temperature_2m_max: [29],
+          temperature_2m_min: [23],
+          precipitation_probability_max: [40],
+        },
+      }),
+    };
+  };
+
+  try {
+    const weatherAvailable = await get(
+      '/v2/tasks/task-utama-kelompok1/deadline-info'
+    );
+    assert.equal(weatherAvailable.status, 200);
+    assert.equal(weatherAvailable.body.meta.version, 'v2');
+    assert.deepEqual(weatherAvailable.body.data.task.deadline, {
+      date: '2026-12-25',
+      isHoliday: false,
+      holidayName: null,
+    });
+    assert.equal(weatherAvailable.body.data.holidayInfo, null);
+    assert.equal(weatherAvailable.body.data.holidayAvailable, false);
+    assert.equal(weatherAvailable.body.data.weatherInfo.available, true);
+
+    global.fetch = async (url) => {
+      const requestUrl = String(url);
+      requests.push(requestUrl);
+      if (requestUrl.includes('date.nager.at')) {
+        return {
+          ok: true,
+          json: async () => [
+            { date: '2026-12-25', localName: 'Hari Raya Contoh' },
+          ],
+        };
+      }
+      return { ok: false };
+    };
+
+    const holidayAvailable = await get(
+      '/v2/tasks/task-utama-kelompok1/deadline-info'
+    );
+    assert.equal(holidayAvailable.status, 200);
+    assert.deepEqual(holidayAvailable.body.data.task.deadline, {
+      date: '2026-12-25',
+      isHoliday: true,
+      holidayName: 'Hari Raya Contoh',
+    });
+    assert.equal(holidayAvailable.body.data.holidayInfo.localName, 'Hari Raya Contoh');
+    assert.equal(holidayAvailable.body.data.holidayAvailable, true);
+    assert.deepEqual(holidayAvailable.body.data.weatherInfo, { available: false });
+    assert.equal(requests.length, 4);
+    assert.ok(requests.some((url) => url.includes('date.nager.at')));
+    assert.ok(requests.some((url) => url.includes('api.open-meteo.com')));
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('Request /v1 dan /v2 berjalan bersamaan tanpa saling mengganggu', async () => {
   const [v1List, v1Detail, v2List] = await Promise.all([
     get('/v1/tasks'),

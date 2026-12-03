@@ -1,8 +1,8 @@
 'use strict';
 
-const https = require('https');
 const store = require('../store');
 const { send, readBody } = require('../http-utils');
+const { getHoliday, getWeather } = require('../external');
 const {
   VALID_PRIORITIES,
   extractDeadlineDate,
@@ -12,33 +12,6 @@ const { V1_HEADERS, toV1, toV2Task, wrapV2 } = require('../versions');
 
 function generateId() {
   return `task-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-}
-
-function fetchHolidays(year) {
-  return new Promise((resolve, reject) => {
-    const options = {
-      hostname: 'date.nager.at',
-      path: `/api/v3/PublicHolidays/${year}/ID`,
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-    };
-    const req = https.request(options, (res) => {
-      let raw = '';
-      res.on('data', (chunk) => (raw += chunk));
-      res.on('end', () => {
-        try {
-          resolve(JSON.parse(raw));
-        } catch {
-          reject(new Error('Gagal mem-parse respons Nager.Date'));
-        }
-      });
-    });
-    req.on('error', reject);
-    req.setTimeout(7000, () => {
-      req.destroy(new Error('Timeout menghubungi Nager.Date'));
-    });
-    req.end();
-  });
 }
 
 function filterTasks(req) {
@@ -130,7 +103,7 @@ exports.getById = async (req, res, params) => {
 };
 
 /**
- * Mengambil info hari libur nasional berdasarkan deadline tugas via Nager.Date API.
+ * Mengambil info hari libur nasional dan prakiraan cuaca berdasarkan deadline tugas.
  */
 exports.deadlineInfo = async (req, res, params) => {
   const task = store.read('tasks').find((t) => t.id === params.id);
@@ -144,50 +117,41 @@ exports.deadlineInfo = async (req, res, params) => {
       res,
       200,
       wrapV2({
-        task: { id: task.id, title: task.title },
+        task: { id: task.id, title: task.title, status: task.status, deadline: null },
         message: 'Tugas ini tidak memiliki deadline yang ditentukan',
         holidayInfo: null,
+        holidayAvailable: false,
+        weatherInfo: { available: false },
       })
     );
   }
 
-  const deadlineDate = new Date(dateStr);
-  const year = deadlineDate.getFullYear();
-
-  let holidays;
-  try {
-    holidays = await fetchHolidays(year);
-  } catch (err) {
-    return send(
-      res,
-      200,
-      wrapV2({
-        task: { id: task.id, title: task.title, deadline: dateStr },
-        holidayInfo: null,
-        warning: `Tidak dapat mengambil data hari libur: ${err.message}`,
-        source: 'Nager.Date Public Holiday API (date.nager.at)',
-      })
-    );
-  }
-
-  const match = holidays.find((h) => h.date === dateStr);
-  const deadlineMs = deadlineDate.getTime();
-  const nearbyHolidays = holidays
-    .map((h) => ({ ...h, diff: Math.abs(new Date(h.date).getTime() - deadlineMs) }))
-    .sort((a, b) => a.diff - b.diff)
-    .slice(0, 3)
-    .map(({ diff, ...rest }) => rest);
+  const [holidayResult, weatherInfo] = await Promise.all([
+    getHoliday(dateStr),
+    getWeather(dateStr),
+  ]);
+  const holidayInfo = holidayResult.available ? holidayResult.holiday : null;
+  const isHoliday = Boolean(holidayInfo);
+  const holidayName = holidayInfo ? holidayInfo.localName : null;
 
   return send(
     res,
     200,
     wrapV2({
-      task: { id: task.id, title: task.title, deadline: dateStr, status: task.status },
-      isHoliday: Boolean(match),
-      holidayName: match ? match.localName : null,
-      warning: match ? `Deadline jatuh pada hari libur nasional: ${match.localName}` : null,
-      nearbyHolidaysIndonesia: nearbyHolidays,
-      source: `Nager.Date Public Holiday API — Hari Libur Nasional Indonesia ${year}`,
+      task: {
+        id: task.id,
+        title: task.title,
+        status: task.status,
+        deadline: { date: dateStr, isHoliday, holidayName },
+      },
+      isHoliday,
+      holidayName,
+      holidayInfo,
+      holidayAvailable: holidayResult.available,
+      weatherInfo,
+      warning: isHoliday ? `Deadline jatuh pada hari libur nasional: ${holidayName}` : null,
+      source: `Nager.Date Public Holiday API — Hari Libur Nasional Indonesia ${dateStr.slice(0, 4)}`,
+      weatherSource: 'Open-Meteo Forecast API (api.open-meteo.com)',
     })
   );
 };

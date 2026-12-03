@@ -96,6 +96,8 @@ RESTful & GraphQL API untuk manajemen tugas kuliah per mata kuliah bagi mahasisw
 | `PUT` | `/v2/tasks/:id` | `mahasiswa` (milik sendiri), `admin` | Memperbarui tugas berdasarkan `id` |
 | `DELETE` | `/v2/tasks/:id` | `mahasiswa` (milik sendiri), `admin` | Menghapus tugas berdasarkan `id` (`200` JSON) |
 
+`GET /v2/tasks/:id/deadline-info` memakai wrapper `{ data, meta }`. Di dalam `data`, `task.deadline` tetap mengikuti kontrak v2 `{ date, isHoliday, holidayName }`, sedangkan `holidayInfo` dan `weatherInfo` memuat hasil Nager.Date dan Open-Meteo. `holidayAvailable` dan `weatherInfo.available` menandakan ketersediaan layanan; `holidayInfo` bernilai `null` jika tanggal bukan hari libur atau Nager.Date tidak tersedia.
+
 ### Endpoint `/v1` (Deprecated)
 Semua response `/v1` menyertakan header `Sunset: Thu, 31 Dec 2026 23:59:59 GMT`, `Deprecation: true`, dan `Link: </v2/tasks>; rel="successor-version"`.
 

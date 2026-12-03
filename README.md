@@ -109,7 +109,9 @@ Semua response `/v1` menyertakan header `Sunset: Thu, 31 Dec 2026 23:59:59 GMT`,
 ### Endpoint GraphQL
 | Metode | Path | Role | Keterangan |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/graphql` | API Key (Query) / Token (Mutation) | Eksekusi query dan mutation GraphQL untuk `courses` dan `tasks` |
+| `POST` | `/graphql` | Bearer token | Query dan mutation untuk `courses` dan `tasks`; mahasiswa hanya melihat task miliknya, admin dapat melihat semua task |
+
+Query dan mutation GraphQL memerlukan `Authorization: Bearer <token>`. Mutation `createTask` menetapkan `ownerId` dari token dan hanya menerima role `mahasiswa` atau `admin`.
 
 ---
 
@@ -145,8 +147,8 @@ Seluruh respons error (4xx dan 5xx) menggunakan satu format seragam beserta kode
 
 | Header | Nilai | Keterangan |
 | :--- | :--- | :--- |
-| `x-api-key` | `<API_KEY dari .env>` | Wajib di semua request |
-| `Authorization` | `Bearer <token>` | Wajib untuk endpoint terlindungi (buat/ubah/hapus dan akses khusus role) |
+| `x-api-key` | `<API_KEY dari .env>` | Wajib pada endpoint selain `/graphql` |
+| `Authorization` | `Bearer <token>` | Wajib untuk `/graphql` dan endpoint terlindungi lainnya |
 
 ---
 
@@ -196,8 +198,12 @@ to-do-API/
 │   ├── store.js               # Utilitas baca/tulis berkas JSON di data/
 │   ├── http-utils.js          # Helper send() JSON dan readBody()
 │   ├── validate.js            # Validasi payload task dan course
+│   ├── auth.js                # Pembuatan dan verifikasi token autentikasi
+│   ├── middleware.js          # Autentikasi bearer token dan pemeriksaan role
+│   ├── task-service.js        # Validasi dan penyimpanan task bersama REST dan GraphQL
 │   ├── router.js              # Pendaftaran route dan matching (404 & 405 Allow)
 │   ├── routes.js              # Daftar seluruh endpoint API (/v1, /v2, /graphql)
+│   ├── graphql.js             # Schema dan resolver GraphQL untuk courses dan tasks
 │   ├── versions.js            # Transformasi toV1, wrapper wrapV2, dan header Sunset
 │   └── handlers/
 │       ├── courses.js         # Handler CRUD resource courses

@@ -3,6 +3,10 @@
 const router = require('./router');
 const courses = require('./handlers/courses');
 const tasks = require('./handlers/tasks');
+const { handle } = require('./graphql');
+
+// Endpoint GraphQL
+router.add('POST', '/graphql', handle);
 
 // Endpoint /v1 (deprecated, melayani bentuk data lama + header Sunset)
 router.add('GET', '/v1/tasks', tasks.listV1);

@@ -1,3 +1,4 @@
+
 'use strict';
 
 const test = require('node:test');
@@ -5,30 +6,61 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 
 const server = require('../server');
+const { createToken } = require('../src/auth');
 const { V1_SUNSET_DATE, toV1, toV2Task, wrapV2 } = require('../src/versions');
 
 let baseUrl;
+let adminToken;
 
 function get(reqPath) {
   return new Promise((resolve, reject) => {
     const url = new URL(reqPath, baseUrl);
-    http
-      .get(url, (res) => {
+
+    const req = http.get(
+      url,
+      {
+        headers: {
+          'x-api-key': process.env.API_KEY,
+          Authorization: `Bearer ${adminToken}`,
+        },
+      },
+      (res) => {
         let raw = '';
+
         res.on('data', (chunk) => (raw += chunk));
+
         res.on('end', () => {
+          let parsed = raw;
+
+          try {
+            parsed = JSON.parse(raw);
+          } catch {
+            // Biarkan sebagai string jika bukan JSON
+          }
+
           resolve({
             status: res.statusCode,
             headers: res.headers,
-            body: JSON.parse(raw),
+            body: parsed,
           });
         });
-      })
-      .on('error', reject);
+      }
+    );
+
+    req.on('error', reject);
   });
 }
 
 test.before(async () => {
+  if (!process.env.API_KEY || !process.env.JWT_SECRET) {
+    throw new Error('API_KEY dan JWT_SECRET harus tersedia');
+  }
+
+  adminToken = createToken({
+    id: 'test-admin',
+    role: 'admin',
+  });
+
   await new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => {
       const addr = server.address();
@@ -58,10 +90,12 @@ test('Transformasi toV1, toV2Task, dan wrapV2 bekerja konsisten', () => {
   };
 
   const v1 = toV1(sample);
+
   assert.equal(v1.deadline, '2026-12-31');
   assert.equal(v1.courseId, undefined);
 
   const v2 = toV2Task(sample);
+
   assert.deepEqual(v2.deadline, {
     date: '2026-12-31',
     isHoliday: false,
@@ -69,6 +103,7 @@ test('Transformasi toV1, toV2Task, dan wrapV2 bekerja konsisten', () => {
   });
 
   const wrapped = wrapV2([v2], { total: 1 });
+
   assert.equal(wrapped.meta.version, 'v2');
   assert.equal(wrapped.meta.total, 1);
   assert.equal(wrapped.data.length, 1);
@@ -76,6 +111,7 @@ test('Transformasi toV1, toV2Task, dan wrapV2 bekerja konsisten', () => {
 
 test('GET /v1/tasks dan GET /v1/tasks/:id mengembalikan bentuk lama + header Sunset & Deprecation', async () => {
   const listRes = await get('/v1/tasks');
+
   assert.equal(listRes.status, 200);
   assert.equal(listRes.headers.sunset, V1_SUNSET_DATE);
   assert.equal(listRes.headers.deprecation, 'true');
@@ -87,6 +123,7 @@ test('GET /v1/tasks dan GET /v1/tasks/:id mengembalikan bentuk lama + header Sun
   assert.equal(listRes.body.data[0].courseId, undefined);
 
   const detailRes = await get('/v1/tasks/task-utama-kelompok1');
+
   assert.equal(detailRes.status, 200);
   assert.equal(detailRes.headers.sunset, V1_SUNSET_DATE);
   assert.equal(detailRes.headers.deprecation, 'true');
@@ -94,6 +131,7 @@ test('GET /v1/tasks dan GET /v1/tasks/:id mengembalikan bentuk lama + header Sun
   assert.equal(typeof detailRes.body.data.deadline, 'string');
 
   const notFoundRes = await get('/v1/tasks/tidak-ada');
+
   assert.equal(notFoundRes.status, 404);
   assert.equal(notFoundRes.headers.sunset, V1_SUNSET_DATE);
   assert.ok(notFoundRes.body.error);
@@ -101,6 +139,7 @@ test('GET /v1/tasks dan GET /v1/tasks/:id mengembalikan bentuk lama + header Sun
 
 test('GET /v2/tasks mengembalikan bentuk baru { data, meta } dan deadline objek', async () => {
   const res = await get('/v2/tasks');
+
   assert.equal(res.status, 200);
   assert.equal(res.headers.sunset, undefined);
   assert.ok(Array.isArray(res.body.data));
@@ -122,8 +161,10 @@ test('Request /v1 dan /v2 berjalan bersamaan tanpa saling mengganggu', async () 
   assert.equal(v1List.status, 200);
   assert.equal(v1Detail.status, 200);
   assert.equal(v2List.status, 200);
+
   assert.equal(typeof v1List.body.data[0].deadline, 'string');
   assert.equal(typeof v2List.body.data[0].deadline, 'object');
+
   assert.ok(v1List.headers.sunset);
   assert.equal(v2List.headers.sunset, undefined);
 });

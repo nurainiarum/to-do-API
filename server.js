@@ -1,34 +1,63 @@
+
 'use strict';
 
 const http = require('http');
 const { send } = require('./src/http-utils');
 const router = require('./src/router');
+const middleware = require('./src/middleware');
+const { rolesFor } = require('./src/access');
+
 require('./src/routes');
 
 const PORT = process.env.PORT || 3000;
 
 const server = http.createServer(async (req, res) => {
-  const { pathname } = new URL(req.url, 'http://localhost');
-  const found = router.match(req.method, pathname);
-
-  if (!found) {
-    return send(res, 404, { error: 'Endpoint tidak ditemukan' });
-  }
-
-  if (found.notAllowed) {
-    return send(
-      res,
-      405,
-      { error: 'Metode tidak diizinkan' },
-      { Allow: found.allow.join(', ') }
-    );
-  }
-
   try {
-    await found.handler(req, res, found.params, {});
+    // 1. Periksa API Key
+    middleware.checkApiKey(req);
+
+    // 2. Periksa endpoint
+    const { pathname } = new URL(req.url, 'http://localhost');
+    const found = router.match(req.method, pathname);
+
+    if (!found) {
+      return send(res, 404, { error: 'Endpoint tidak ditemukan' });
+    }
+
+    if (found.notAllowed) {
+      return send(
+        res,
+        405,
+        { error: 'Metode tidak diizinkan' },
+        { Allow: found.allow.join(', ') }
+      );
+    }
+
+    // 3. Login tidak memerlukan JWT
+    const allowedRoles = rolesFor(req.method, pathname);
+    let ctx = {};
+
+    if (allowedRoles !== null) {
+      // 4. Verifikasi JWT
+      ctx = middleware.authenticate(req);
+
+      // 5. Periksa role
+      middleware.requireRole(ctx, allowedRoles);
+    }
+
+    // 6. Jalankan handler
+    await found.handler(req, res, found.params, ctx);
+
   } catch (err) {
-    console.error('[Server Error]', err.message);
-    send(res, 500, { error: 'Kesalahan server' });
+    const status = err.status || 500;
+
+    if (status === 500) {
+      console.error('[Server Error]', err.message);
+    }
+
+    send(res, status, {
+      error: status === 500 ? 'Kesalahan server' : err.message
+    });
   }
 });
 
@@ -42,6 +71,7 @@ if (require.main === module) {
       '3. Dimas Maulana Yusuf (F5512520085)\n' +
       '4. Sean Christian Korompu (F5512520095)'
   );
+
   server.listen(PORT, () => {
     console.log(`\n  Server aktif → http://localhost:${PORT}`);
     console.log('  Tekan Ctrl+C untuk menghentikan server.\n');

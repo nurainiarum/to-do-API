@@ -1,3 +1,4 @@
+
 'use strict';
 
 const https = require('https');
@@ -14,6 +15,21 @@ function generateId() {
   return `task-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
 }
 
+// Memeriksa kepemilikan task
+function isOwner(task, ctx) {
+  return task.ownerId === ctx.userId;
+}
+
+// Admin dapat mengakses semua task.
+// Mahasiswa hanya dapat mengakses task miliknya.
+function canAccessTask(task, ctx) {
+  return ctx.role === 'admin' || isOwner(task, ctx);
+}
+
+function forbidden(res) {
+  return send(res, 403, { error: 'Kamu tidak memiliki akses ke tugas ini' });
+}
+
 function fetchHolidays(year) {
   return new Promise((resolve, reject) => {
     const options = {
@@ -22,6 +38,7 @@ function fetchHolidays(year) {
       method: 'GET',
       headers: { Accept: 'application/json' },
     };
+
     const req = https.request(options, (res) => {
       let raw = '';
       res.on('data', (chunk) => (raw += chunk));
@@ -33,6 +50,7 @@ function fetchHolidays(year) {
         }
       });
     });
+
     req.on('error', reject);
     req.setTimeout(7000, () => {
       req.destroy(new Error('Timeout menghubungi Nager.Date'));
@@ -41,16 +59,24 @@ function fetchHolidays(year) {
   });
 }
 
-function filterTasks(req) {
+// Mengambil daftar task sesuai role dan filter
+function filterTasks(req, ctx) {
   const urlObj = new URL(req.url, 'http://localhost');
   const status = urlObj.searchParams.get('status');
   const priority = urlObj.searchParams.get('priority');
   const courseId = urlObj.searchParams.get('courseId');
 
   let result = store.read('tasks');
+
+  if (ctx.role !== 'admin') {
+    result = result.filter((t) => isOwner(t, ctx));
+  }
+
   if (status) result = result.filter((t) => t.status === status);
   if (priority) result = result.filter((t) => t.priority === priority);
-  if (courseId) result = result.filter((t) => String(t.courseId) === String(courseId));
+  if (courseId) {
+    result = result.filter((t) => String(t.courseId) === String(courseId));
+  }
 
   return {
     result,
@@ -62,11 +88,9 @@ function filterTasks(req) {
   };
 }
 
-/**
- * Mengambil daftar tugas versi /v1 (bentuk data lama + header Sunset & Deprecation).
- */
-exports.listV1 = async (req, res) => {
-  const { result, filters } = filterTasks(req);
+// Daftar task versi V1
+exports.listV1 = async (req, res, params, ctx) => {
+  const { result, filters } = filterTasks(req, ctx);
   const v1Data = result.map(toV1);
 
   return send(
@@ -85,11 +109,10 @@ exports.listV1 = async (req, res) => {
   );
 };
 
-/**
- * Mengambil detail satu tugas versi /v1 berdasarkan id.
- */
-exports.getByIdV1 = async (req, res, params) => {
+// Detail task versi V1
+exports.getByIdV1 = async (req, res, params, ctx) => {
   const task = store.read('tasks').find((t) => t.id === params.id);
+
   if (!task) {
     return send(
       res,
@@ -98,14 +121,15 @@ exports.getByIdV1 = async (req, res, params) => {
       V1_HEADERS
     );
   }
+
+  if (!canAccessTask(task, ctx)) return forbidden(res);
+
   return send(res, 200, { success: true, data: toV1(task) }, V1_HEADERS);
 };
 
-/**
- * Mengambil daftar tugas dengan filter opsional ?status=, ?priority=, dan ?courseId=.
- */
-exports.list = async (req, res) => {
-  const { result, filters } = filterTasks(req);
+// Daftar task versi V2
+exports.list = async (req, res, params, ctx) => {
+  const { result, filters } = filterTasks(req, ctx);
   const v2Data = result.map(toV2Task);
 
   return send(
@@ -118,27 +142,35 @@ exports.list = async (req, res) => {
   );
 };
 
-/**
- * Mengambil detail satu tugas berdasarkan id.
- */
-exports.getById = async (req, res, params) => {
+// Detail task versi V2
+exports.getById = async (req, res, params, ctx) => {
   const task = store.read('tasks').find((t) => t.id === params.id);
+
   if (!task) {
-    return send(res, 404, { error: `Tugas dengan id '${params.id}' tidak ditemukan` });
+    return send(res, 404, {
+      error: `Tugas dengan id '${params.id}' tidak ditemukan`,
+    });
   }
+
+  if (!canAccessTask(task, ctx)) return forbidden(res);
+
   return send(res, 200, wrapV2(toV2Task(task)));
 };
 
-/**
- * Mengambil info hari libur nasional berdasarkan deadline tugas via Nager.Date API.
- */
-exports.deadlineInfo = async (req, res, params) => {
+// Informasi hari libur berdasarkan deadline
+exports.deadlineInfo = async (req, res, params, ctx) => {
   const task = store.read('tasks').find((t) => t.id === params.id);
+
   if (!task) {
-    return send(res, 404, { error: `Tugas dengan id '${params.id}' tidak ditemukan` });
+    return send(res, 404, {
+      error: `Tugas dengan id '${params.id}' tidak ditemukan`,
+    });
   }
 
+  if (!canAccessTask(task, ctx)) return forbidden(res);
+
   const dateStr = extractDeadlineDate(task.deadline);
+
   if (!dateStr) {
     return send(
       res,
@@ -155,6 +187,7 @@ exports.deadlineInfo = async (req, res, params) => {
   const year = deadlineDate.getFullYear();
 
   let holidays;
+
   try {
     holidays = await fetchHolidays(year);
   } catch (err) {
@@ -172,8 +205,12 @@ exports.deadlineInfo = async (req, res, params) => {
 
   const match = holidays.find((h) => h.date === dateStr);
   const deadlineMs = deadlineDate.getTime();
+
   const nearbyHolidays = holidays
-    .map((h) => ({ ...h, diff: Math.abs(new Date(h.date).getTime() - deadlineMs) }))
+    .map((h) => ({
+      ...h,
+      diff: Math.abs(new Date(h.date).getTime() - deadlineMs),
+    }))
     .sort((a, b) => a.diff - b.diff)
     .slice(0, 3)
     .map(({ diff, ...rest }) => rest);
@@ -182,21 +219,27 @@ exports.deadlineInfo = async (req, res, params) => {
     res,
     200,
     wrapV2({
-      task: { id: task.id, title: task.title, deadline: dateStr, status: task.status },
+      task: {
+        id: task.id,
+        title: task.title,
+        deadline: dateStr,
+        status: task.status,
+      },
       isHoliday: Boolean(match),
       holidayName: match ? match.localName : null,
-      warning: match ? `Deadline jatuh pada hari libur nasional: ${match.localName}` : null,
+      warning: match
+        ? `Deadline jatuh pada hari libur nasional: ${match.localName}`
+        : null,
       nearbyHolidaysIndonesia: nearbyHolidays,
       source: `Nager.Date Public Holiday API — Hari Libur Nasional Indonesia ${year}`,
     })
   );
 };
 
-/**
- * Membuat tugas baru (201 + Location) setelah memvalidasi input dan relasi courseId.
- */
+// Membuat task baru
 exports.create = async (req, res, params, ctx) => {
   let body;
+
   try {
     body = await readBody(req);
   } catch {
@@ -204,21 +247,32 @@ exports.create = async (req, res, params, ctx) => {
   }
 
   const errors = validateTask(body, false);
+
   if (errors.length) {
     return send(res, 400, { error: errors.join('; ') });
   }
 
-  const course = store.read('courses').find((c) => String(c.id) === String(body.courseId));
+  const course = store.read('courses').find(
+    (c) => String(c.id) === String(body.courseId)
+  );
+
+  if (!course) {
+    return send(res, 404, { error: 'Course tidak ditemukan' });
+  }
+
   const tasks = store.read('tasks');
   const now = new Date().toISOString();
 
   const newTask = {
     id: generateId(),
     courseId: course.id,
-    ownerId: (ctx && ctx.user && ctx.user.id) || body.ownerId || 'user-mahasiswa1',
+    ownerId: ctx.userId,
     title: body.title.trim(),
-    description: typeof body.description === 'string' ? body.description.trim() : '',
-    priority: VALID_PRIORITIES.includes(body.priority) ? body.priority : 'medium',
+    description:
+      typeof body.description === 'string' ? body.description.trim() : '',
+    priority: VALID_PRIORITIES.includes(body.priority)
+      ? body.priority
+      : 'medium',
     status: body.status || 'pending',
     deadline: extractDeadlineDate(body.deadline),
     tags: Array.isArray(body.tags) ? body.tags : [],
@@ -237,11 +291,10 @@ exports.create = async (req, res, params, ctx) => {
   );
 };
 
-/**
- * Memperbarui tugas berdasarkan id.
- */
-exports.update = async (req, res, params) => {
+// Memperbarui task
+exports.update = async (req, res, params, ctx) => {
   let body;
+
   try {
     body = await readBody(req);
   } catch {
@@ -250,19 +303,34 @@ exports.update = async (req, res, params) => {
 
   const tasks = store.read('tasks');
   const index = tasks.findIndex((t) => t.id === params.id);
+
   if (index === -1) {
-    return send(res, 404, { error: `Tugas dengan id '${params.id}' tidak ditemukan` });
+    return send(res, 404, {
+      error: `Tugas dengan id '${params.id}' tidak ditemukan`,
+    });
   }
 
+  const current = tasks[index];
+
+  if (!canAccessTask(current, ctx)) return forbidden(res);
+
   const errors = validateTask(body, true);
+
   if (errors.length) {
     return send(res, 400, { error: errors.join('; ') });
   }
 
-  const current = tasks[index];
   let nextCourseId = current.courseId;
+
   if (body.courseId !== undefined) {
-    const course = store.read('courses').find((c) => String(c.id) === String(body.courseId));
+    const course = store.read('courses').find(
+      (c) => String(c.id) === String(body.courseId)
+    );
+
+    if (!course) {
+      return send(res, 404, { error: 'Course tidak ditemukan' });
+    }
+
     nextCourseId = course.id;
   }
 
@@ -277,27 +345,33 @@ exports.update = async (req, res, params) => {
     priority: body.priority !== undefined ? body.priority : current.priority,
     status: body.status !== undefined ? body.status : current.status,
     deadline:
-      body.deadline !== undefined ? extractDeadlineDate(body.deadline) : current.deadline,
+      body.deadline !== undefined
+        ? extractDeadlineDate(body.deadline)
+        : current.deadline,
     tags: body.tags !== undefined ? body.tags : current.tags,
     updatedAt: new Date().toISOString(),
   };
 
   store.write('tasks', tasks);
+
   return send(
     res,
     200,
-    wrapV2(toV2Task(tasks[index]), { message: 'Tugas berhasil diperbarui' })
+    wrapV2(toV2Task(tasks[index]), {
+      message: 'Tugas berhasil diperbarui',
+    })
   );
 };
 
-/**
- * Menghapus tugas berdasarkan id.
- */
+// Menghapus task (akses admin dibatasi oleh middleware dan access.js)
 exports.remove = async (req, res, params) => {
   const tasks = store.read('tasks');
   const index = tasks.findIndex((t) => t.id === params.id);
+
   if (index === -1) {
-    return send(res, 404, { error: `Tugas dengan id '${params.id}' tidak ditemukan` });
+    return send(res, 404, {
+      error: `Tugas dengan id '${params.id}' tidak ditemukan`,
+    });
   }
 
   const [deleted] = tasks.splice(index, 1);
@@ -306,6 +380,8 @@ exports.remove = async (req, res, params) => {
   return send(
     res,
     200,
-    wrapV2(toV2Task(deleted), { message: 'Tugas berhasil dihapus' })
+    wrapV2(toV2Task(deleted), {
+      message: 'Tugas berhasil dihapus',
+    })
   );
 };

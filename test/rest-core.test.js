@@ -3,17 +3,19 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
+const os = require('os');
 const fs = require('fs');
 const path = require('path');
 
+const tmpDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'todo-api-rest-'));
+const srcDataDir = path.join(__dirname, '..', 'data');
+fs.copyFileSync(path.join(srcDataDir, 'tasks.json'), path.join(tmpDataDir, 'tasks.json'));
+fs.copyFileSync(path.join(srcDataDir, 'courses.json'), path.join(tmpDataDir, 'courses.json'));
+process.env.DATA_DIR = tmpDataDir;
+
 const server = require('../server');
 
-const tasksFile = path.join(__dirname, '..', 'data', 'tasks.json');
-const coursesFile = path.join(__dirname, '..', 'data', 'courses.json');
-
 let baseUrl;
-let originalTasks;
-let originalCourses;
 
 function request(method, reqPath, body = null, rawBody = null) {
   return new Promise((resolve, reject) => {
@@ -53,9 +55,6 @@ function request(method, reqPath, body = null, rawBody = null) {
 }
 
 test.before(async () => {
-  originalTasks = fs.readFileSync(tasksFile, 'utf8');
-  originalCourses = fs.readFileSync(coursesFile, 'utf8');
-
   await new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => {
       const addr = server.address();
@@ -66,9 +65,8 @@ test.before(async () => {
 });
 
 test.after(async () => {
-  fs.writeFileSync(tasksFile, originalTasks, 'utf8');
-  fs.writeFileSync(coursesFile, originalCourses, 'utf8');
   await new Promise((resolve) => server.close(resolve));
+  fs.rmSync(tmpDataDir, { recursive: true, force: true });
 });
 
 test('CRUD /v2/courses dan proteksi 409 saat masih dipakai task', async () => {

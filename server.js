@@ -8,6 +8,15 @@ require('./src/routes');
 const PORT = process.env.PORT || 3000;
 
 const server = http.createServer(async (req, res) => {
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, x-api-key, Authorization',
+    });
+    return res.end();
+  }
+
   const { pathname } = new URL(req.url, 'http://localhost');
   const found = router.match(req.method, pathname);
 

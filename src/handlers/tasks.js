@@ -4,15 +4,11 @@ const store = require('../store');
 const { send, readBody } = require('../http-utils');
 const { getHoliday, getWeather } = require('../external');
 const {
-  VALID_PRIORITIES,
   extractDeadlineDate,
   validateTask,
 } = require('../validate');
+const { createTask, TaskValidationError } = require('../task-service');
 const { V1_HEADERS, toV1, toV2Task, wrapV2 } = require('../versions');
-
-function generateId() {
-  return `task-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-}
 
 function filterTasks(req) {
   const urlObj = new URL(req.url, 'http://localhost');
@@ -167,31 +163,17 @@ exports.create = async (req, res, params, ctx) => {
     return send(res, 400, { error: 'JSON tidak valid' });
   }
 
-  const errors = validateTask(body, false);
-  if (errors.length) {
-    return send(res, 400, { error: errors.join('; ') });
+  let newTask;
+  try {
+    const ownerId =
+      (ctx && (ctx.userId || (ctx.user && ctx.user.id))) || body.ownerId;
+    newTask = createTask(body, ownerId);
+  } catch (err) {
+    if (err instanceof TaskValidationError) {
+      return send(res, 400, { error: err.message });
+    }
+    throw err;
   }
-
-  const course = store.read('courses').find((c) => String(c.id) === String(body.courseId));
-  const tasks = store.read('tasks');
-  const now = new Date().toISOString();
-
-  const newTask = {
-    id: generateId(),
-    courseId: course.id,
-    ownerId: (ctx && ctx.user && ctx.user.id) || body.ownerId || 'user-mahasiswa1',
-    title: body.title.trim(),
-    description: typeof body.description === 'string' ? body.description.trim() : '',
-    priority: VALID_PRIORITIES.includes(body.priority) ? body.priority : 'medium',
-    status: body.status || 'pending',
-    deadline: extractDeadlineDate(body.deadline),
-    tags: Array.isArray(body.tags) ? body.tags : [],
-    createdAt: now,
-    updatedAt: now,
-  };
-
-  tasks.push(newTask);
-  store.write('tasks', tasks);
 
   return send(
     res,

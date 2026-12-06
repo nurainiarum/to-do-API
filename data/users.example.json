@@ -1,0 +1,20 @@
+[
+  {
+    "id": "user-admin",
+    "username": "admin",
+    "passwordHash": "<dibuat-melalui-buat-user.js>",
+    "role": "admin"
+  },
+  {
+    "id": "user-mahasiswa1",
+    "username": "mahasiswa1",
+    "passwordHash": "<dibuat-melalui-buat-user.js>",
+    "role": "mahasiswa"
+  },
+  {
+    "id": "user-mahasiswa2",
+    "username": "mahasiswa2",
+    "passwordHash": "<dibuat-melalui-buat-user.js>",
+    "role": "mahasiswa"
+  }
+]

@@ -1,6 +1,10 @@
 
 'use strict';
 
+process.env.API_KEY = process.env.API_KEY || 'test-api-key';
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret';
+process.env.USERS_FILE = process.env.USERS_FILE || 'test/fixtures/users.json';
+
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -15,15 +19,17 @@ let adminToken;
 function get(reqPath) {
   return new Promise((resolve, reject) => {
     const url = new URL(reqPath, baseUrl);
+    const headers = {
+      'x-api-key': process.env.API_KEY,
+    };
+
+    if (!reqPath.startsWith('/v1/')) {
+      headers.Authorization = `Bearer ${adminToken}`;
+    }
 
     const req = http.get(
       url,
-      {
-        headers: {
-          'x-api-key': process.env.API_KEY,
-          Authorization: `Bearer ${adminToken}`,
-        },
-      },
+      { headers },
       (res) => {
         let raw = '';
 
@@ -52,10 +58,6 @@ function get(reqPath) {
 }
 
 test.before(async () => {
-  if (!process.env.API_KEY || !process.env.JWT_SECRET) {
-    throw new Error('API_KEY dan JWT_SECRET harus tersedia');
-  }
-
   adminToken = createToken({
     id: 'test-admin',
     role: 'admin',

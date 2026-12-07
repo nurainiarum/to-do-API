@@ -26,6 +26,11 @@ if (fs.existsSync(file)) {
   users = JSON.parse(fs.readFileSync(file, 'utf8'));
 }
 
+if (users.some((u) => u.username === username)) {
+  console.log(`Username '${username}' sudah ada.`);
+  process.exit(1);
+}
+
 const user = {
   id: String(Date.now()),
   username,

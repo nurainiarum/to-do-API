@@ -6,6 +6,10 @@ exports.rolesFor = (method, pathname) => {
     return null;
   }
 
+  if (method === 'GET' && pathname.startsWith('/v1/')) {
+    return null;
+  }
+
   if (method === 'DELETE') {
     return ['admin'];
   }

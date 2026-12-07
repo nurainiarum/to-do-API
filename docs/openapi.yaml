@@ -2,6 +2,9 @@ openapi: 3.0.3
 info:
   title: To-do Manager API (Mahasiswa TI Untad)
   version: 2.0.0
+  license:
+    name: ISC
+    url: https://opensource.org/licenses/ISC
   description: >-
     RESTful & GraphQL API untuk manajemen tugas kuliah per mata kuliah bagi
     mahasiswa Teknik Informatika Universitas Tadulako (Untad), dilengkapi
@@ -186,7 +189,7 @@ components:
         holidayName:
           type: string
           nullable: true
-          example: null
+          example: Hari Raya Natal
 
     TaskV2:
       type: object
@@ -279,11 +282,11 @@ components:
           default: pending
           example: pending
         deadline:
-          nullable: true
-          description: Tanggal format YYYY-MM-DD atau objek { date }
+          description: Tanggal format YYYY-MM-DD, objek { date }, atau null
           oneOf:
             - type: string
               format: date
+              nullable: true
               example: '2026-12-20'
             - type: object
               required:
@@ -325,10 +328,11 @@ components:
             - in-progress
             - done
         deadline:
-          nullable: true
+          description: Tanggal format YYYY-MM-DD, objek { date }, atau null
           oneOf:
             - type: string
               format: date
+              nullable: true
             - type: object
               required:
                 - date
@@ -482,6 +486,17 @@ components:
         weatherSource:
           type: string
 
+    DeadlineInfoResponse:
+      type: object
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          $ref: '#/components/schemas/DeadlineInfoData'
+        meta:
+          $ref: '#/components/schemas/MetaV2'
+
     GraphQLRequest:
       type: object
       required:
@@ -551,6 +566,7 @@ components:
 paths:
   /v2/auth/login:
     post:
+      operationId: loginUser
       tags:
         - Auth
       summary: Login pengguna untuk mendapatkan JWT token
@@ -586,9 +602,18 @@ paths:
                 $ref: '#/components/schemas/Error'
               example:
                 error: Username atau password salah
+        '429':
+          description: Terlalu banyak percobaan login gagal dalam 1 menit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Terlalu banyak percobaan login gagal. Coba lagi nanti.
 
   /v2/courses:
     get:
+      operationId: listCourses
       tags:
         - Courses
       summary: Ambil daftar seluruh mata kuliah
@@ -620,6 +645,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
     post:
+      operationId: createCourse
       tags:
         - Courses
       summary: Tambah mata kuliah baru (khusus admin)
@@ -674,6 +700,7 @@ paths:
         schema:
           type: integer
     get:
+      operationId: getCourseById
       tags:
         - Courses
       summary: Ambil detail mata kuliah berdasarkan ID
@@ -697,6 +724,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
     put:
+      operationId: updateCourse
       tags:
         - Courses
       summary: Perbarui data mata kuliah (khusus admin)
@@ -736,6 +764,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
     delete:
+      operationId: deleteCourse
       tags:
         - Courses
       summary: Hapus mata kuliah (khusus admin)
@@ -771,6 +800,7 @@ paths:
 
   /v2/tasks:
     get:
+      operationId: listTasksV2
       tags:
         - Tasks
       summary: Ambil daftar tugas (admin melihat semua, mahasiswa melihat miliknya)
@@ -818,6 +848,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
     post:
+      operationId: createTaskV2
       tags:
         - Tasks
       summary: Buat tugas baru (mahasiswa dan admin)
@@ -864,6 +895,7 @@ paths:
         schema:
           type: string
     get:
+      operationId: getTaskByIdV2
       tags:
         - Tasks
       summary: Ambil detail satu tugas berdasarkan ID
@@ -889,6 +921,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
     put:
+      operationId: updateTaskV2
       tags:
         - Tasks
       summary: Perbarui tugas berdasarkan ID (milik sendiri atau admin)
@@ -922,6 +955,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
     delete:
+      operationId: deleteTaskV2
       tags:
         - Tasks
       summary: Hapus tugas berdasarkan ID (khusus admin)
@@ -956,6 +990,7 @@ paths:
         schema:
           type: string
     get:
+      operationId: getTaskDeadlineInfo
       tags:
         - Tasks
       summary: Ambil info hari libur nasional (Nager.Date) dan cuaca Palu (Open-Meteo) untuk deadline tugas
@@ -965,15 +1000,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required:
-                  - data
-                  - meta
-                properties:
-                  data:
-                    $ref: '#/components/schemas/DeadlineInfoData'
-                  meta:
-                    $ref: '#/components/schemas/MetaV2'
+                $ref: '#/components/schemas/DeadlineInfoResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -983,11 +1010,14 @@ paths:
 
   /v1/tasks:
     get:
+      operationId: listTasksV1
       tags:
         - Tasks v1 (Deprecated)
       deprecated: true
+      security:
+        - ApiKeyAuth: []
       summary: Ambil daftar tugas format lama /v1 (deprecated)
-      description: Endpoint versi lama tanpa pembungkus { data, meta } standar v2 dan dengan deadline berupa string.
+      description: Endpoint versi lama tanpa pembungkus { data, meta } standar v2 dan dengan deadline berupa string. Cukup menyertakan x-api-key.
       parameters:
         - name: status
           in: query
@@ -1062,10 +1092,14 @@ paths:
         schema:
           type: string
     get:
+      operationId: getTaskByIdV1
       tags:
         - Tasks v1 (Deprecated)
       deprecated: true
+      security:
+        - ApiKeyAuth: []
       summary: Ambil detail satu tugas format lama /v1 (deprecated)
+      description: Endpoint versi lama tanpa pembungkus { data, meta } standar v2. Cukup menyertakan x-api-key.
       responses:
         '200':
           description: Detail tugas format /v1
@@ -1091,8 +1125,6 @@ paths:
                     $ref: '#/components/schemas/TaskV1'
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
         '404':
           description: Tugas tidak ditemukan (tetap menyertakan header Sunset)
           headers:
@@ -1109,6 +1141,7 @@ paths:
 
   /graphql:
     post:
+      operationId: executeGraphQL
       tags:
         - GraphQL
       summary: Eksekusi query dan mutation GraphQL
@@ -1131,10 +1164,10 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GraphQLResponse'
+                oneOf:
+                  - $ref: '#/components/schemas/Error'
+                  - $ref: '#/components/schemas/GraphQLResponse'
         '401':
-          description: API key atau token tidak valid
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/GraphQLResponse'
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'

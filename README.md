@@ -109,7 +109,9 @@ Semua response `/v1` menyertakan header `Sunset: Thu, 31 Dec 2026 23:59:59 GMT`,
 ### Endpoint GraphQL
 | Metode | Path | Role | Keterangan |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/graphql` | API Key (Query) / Token (Mutation) | Eksekusi query dan mutation GraphQL untuk `courses` dan `tasks` |
+| `POST` | `/graphql` | `mahasiswa`, `admin` | Eksekusi query dan mutation GraphQL untuk `courses` dan `tasks` |
+
+Seluruh query dan mutation pada `POST /graphql` wajib menyertakan `x-api-key` dan `Authorization: Bearer <token>`. Mahasiswa hanya melihat `task` miliknya, admin dapat melihat semua `task`, dan mutation `createTask` menetapkan `ownerId` otomatis dari token.
 
 ---
 
@@ -145,8 +147,8 @@ Seluruh respons error (4xx dan 5xx) menggunakan satu format seragam beserta kode
 
 | Header | Nilai | Keterangan |
 | :--- | :--- | :--- |
-| `x-api-key` | `{{apiKey}}` (diatur di `.env`) | Wajib di semua request |
-| `Authorization` | `Bearer <token>` | Wajib untuk endpoint `/v2` selain `POST /v2/auth/login` (endpoint `GET /v1/*` cukup `x-api-key`) |
+| `x-api-key` | `{{apiKey}}` (diatur di `.env`) | Wajib di semua request (termasuk `POST /graphql`) |
+| `Authorization` | `Bearer <token>` | Wajib untuk endpoint `/v2` selain `POST /v2/auth/login` dan wajib untuk `POST /graphql` (endpoint `GET /v1/*` cukup `x-api-key`) |
 
 ## Aturan Keamanan
 
@@ -206,6 +208,9 @@ to-do-API/
 │   ├── store.js               # Utilitas baca/tulis berkas JSON di data/
 │   ├── http-utils.js          # Helper send() JSON dan readBody()
 │   ├── validate.js            # Validasi payload task dan course
+│   ├── task-service.js        # Layanan pembuatan task bersama untuk REST dan GraphQL
+│   ├── external.js            # Integrasi Public API Nager.Date dan Open-Meteo Palu
+│   ├── graphql.js             # Schema dan handler endpoint POST /graphql
 │   ├── auth.js                # Hash password (scrypt) dan JWT HMAC-SHA256
 │   ├── middleware.js          # Validasi API key, authenticate, requireRole
 │   ├── access.js              # Aturan role per metode dan path (rolesFor)

@@ -48,10 +48,14 @@ function line(char = '─', len = 62) {
   return char.repeat(len);
 }
 
-function buildHeaders({ token = null, includeApiKey = true } = {}) {
+/**
+ * Menyusun header HTTP standar dengan x-api-key dan Bearer token opsional.
+ */
+function buildHeaders(token = null, includeApiKey = true) {
+  const apiKey = process.env.API_KEY || '';
   return {
     'Content-Type': 'application/json',
-    ...(includeApiKey && API_KEY ? { 'x-api-key': API_KEY } : {}),
+    ...(includeApiKey && apiKey ? { 'x-api-key': apiKey } : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 }
@@ -66,7 +70,7 @@ async function request(method, reqPath, { body = null, token = null, includeApiK
   try {
     res = await fetch(url, {
       method,
-      headers: buildHeaders({ token, includeApiKey }),
+      headers: buildHeaders(token, includeApiKey),
       body: body !== null ? JSON.stringify(body) : undefined,
     });
   } catch (err) {
@@ -161,32 +165,17 @@ async function main() {
       noTokenRes.status === 401 ? 'Tidak terautentikasi (401)' : null
     );
 
-    // ── 2. Login admin dan simpan JWT token ────────────────────
+    // ── 2. Login admin (dan mahasiswa jika MHS_PASS diset) ─────
     const adminToken = await loginAs(ADMIN_USER, ADMIN_PASS, 'admin');
-
-    // ── 3. Skenario 403: mahasiswa mencoba endpoint khusus admin
+    let mhsToken = null;
     if (MHS_PASS) {
-      const mhsToken = await loginAs(MHS_USER, MHS_PASS, 'mahasiswa');
-      const forbiddenCourseRes = await request('POST', '/v2/courses', {
-        token: mhsToken,
-        body: {
-          kode: 'TEST403',
-          nama: 'Uji Forbidden Mahasiswa',
-          dosen: 'Dosen Uji',
-          semester: 3,
-        },
-      });
-      printResult(
-        '[POST /v2/courses] Akses oleh mahasiswa (403)',
-        forbiddenCourseRes,
-        forbiddenCourseRes.status === 403 ? 'Akses ditolak (403)' : null
-      );
+      mhsToken = await loginAs(MHS_USER, MHS_PASS, 'mahasiswa');
     } else {
       console.log(`\n${line()}`);
       console.log('ℹ  Skenario 403 mahasiswa dilewati karena MHS_PASS belum diset.');
     }
 
-    // ── 4. GET /v2/courses & GET /v2/tasks ─────────────────────
+    // ── 3. GET /v2/courses & GET /v2/tasks ─────────────────────
     const coursesRes = await request('GET', '/v2/courses', { token: adminToken });
     printResult('[GET /v2/courses] Daftar mata kuliah', coursesRes);
 
@@ -240,8 +229,8 @@ async function main() {
       );
     }
 
-    // ── 7. Versioning: GET /v1/tasks (deprecated + Sunset) ─────
-    const v1Res = await request('GET', '/v1/tasks', { token: adminToken });
+    // ── 6. Versioning: GET /v1/tasks (deprecated + Sunset) ─────
+    const v1Res = await request('GET', '/v1/tasks');
     const sunsetHeader = v1Res.headers.get('sunset');
     const deprecationHeader = v1Res.headers.get('deprecation');
     printResult(
@@ -250,7 +239,7 @@ async function main() {
       `Deprecation: ${deprecationHeader}, Sunset: ${sunsetHeader}`
     );
 
-    // ── 8. GraphQL: query tasks ────────────────────────────────
+    // ── 7. GraphQL: query tasks ────────────────────────────────
     const gqlRes = await request('POST', '/graphql', {
       token: adminToken,
       body: {
@@ -259,12 +248,23 @@ async function main() {
     });
     printResult('[POST /graphql] Query tasks dan relasi course', gqlRes);
 
-    // ── 9. Cleanup DELETE & cek 404 ────────────────────────────
+    // ── 8. Skenario 403 (mahasiswa DELETE) & Cleanup admin ─────
     if (createdTaskId) {
+      if (mhsToken) {
+        const forbiddenDeleteRes = await request('DELETE', `/v2/tasks/${createdTaskId}`, {
+          token: mhsToken,
+        });
+        printResult(
+          `[DELETE /v2/tasks/${createdTaskId}] Mahasiswa mencoba DELETE (403)`,
+          forbiddenDeleteRes,
+          forbiddenDeleteRes.status === 403 ? 'Akses ditolak (403)' : null
+        );
+      }
+
       const delRes = await request('DELETE', `/v2/tasks/${createdTaskId}`, {
         token: adminToken,
       });
-      printResult(`[DELETE /v2/tasks/${createdTaskId}] Hapus task uji`, delRes);
+      printResult(`[DELETE /v2/tasks/${createdTaskId}] Hapus task uji oleh admin`, delRes);
 
       const notFoundRes = await request('GET', `/v2/tasks/${createdTaskId}`, {
         token: adminToken,

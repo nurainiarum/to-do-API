@@ -1,6 +1,6 @@
 {
   "id": "e6f2c7c0-4a4b-4b68-9f1a-000000000001",
-  "name": "To-do Manager API - Local",
+  "name": "local",
   "values": [
     {
       "key": "baseUrl",
@@ -39,25 +39,25 @@
       "enabled": true
     },
     {
-      "key": "mhsUser",
+      "key": "mahasiswaUser",
       "value": "mahasiswa1",
       "type": "default",
       "enabled": true
     },
     {
-      "key": "mhsPass",
+      "key": "mahasiswaPass",
       "value": "",
       "type": "secret",
       "enabled": true
     },
     {
-      "key": "newTaskId",
+      "key": "createdCourseId",
       "value": "",
       "type": "default",
       "enabled": true
     },
     {
-      "key": "newCourseId",
+      "key": "createdTaskId",
       "value": "",
       "type": "default",
       "enabled": true

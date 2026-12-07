@@ -105,7 +105,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"{{mhsUser}}\",\n  \"password\": \"{{mhsPass}}\"\n}",
+              "raw": "{\n  \"username\": \"{{mahasiswaUser}}\",\n  \"password\": \"{{mahasiswaPass}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -178,7 +178,7 @@
       "name": "2-Courses",
       "item": [
         {
-          "name": "TC-C01 - GET Daftar Courses (200)",
+          "name": "TC-03a - GET Daftar Courses (200)",
           "event": [
             {
               "listen": "test",
@@ -216,7 +216,7 @@
           }
         },
         {
-          "name": "TC-C02 - POST Course oleh Mahasiswa (403)",
+          "name": "TC-03b - POST Course oleh Mahasiswa (403)",
           "event": [
             {
               "listen": "test",
@@ -265,7 +265,7 @@
           }
         },
         {
-          "name": "TC-C03 - POST Course oleh Admin (201)",
+          "name": "TC-03c - POST Course oleh Admin (201)",
           "event": [
             {
               "listen": "prerequest",
@@ -281,11 +281,12 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Admin berhasil membuat course dan newCourseId tersimpan', () => {",
+                  "pm.test('Admin berhasil membuat course dan createdCourseId tersimpan', () => {",
                   "  pm.response.to.have.status(201);",
+                  "  pm.expect(pm.response.headers.has('Location')).to.be.true;",
                   "  const json = pm.response.json();",
                   "  pm.expect(json.data).to.have.property('id');",
-                  "  pm.environment.set('newCourseId', String(json.data.id));",
+                  "  pm.environment.set('createdCourseId', String(json.data.id));",
                   "});"
                 ]
               }
@@ -325,7 +326,7 @@
           }
         },
         {
-          "name": "TC-C04 - DELETE Course oleh Admin (200)",
+          "name": "TC-03d - DELETE Course Cleanup oleh Admin (200)",
           "event": [
             {
               "listen": "test",
@@ -335,8 +336,8 @@
                   "pm.test('Course uji berhasil dihapus (200)', () => {",
                   "  pm.response.to.have.status(200);",
                   "  const json = pm.response.json();",
-                  "  pm.expect(String(json.data.id)).to.equal(String(pm.environment.get('newCourseId')));",
-                  "  pm.environment.unset('newCourseId');",
+                  "  pm.expect(String(json.data.id)).to.equal(String(pm.environment.get('createdCourseId')));",
+                  "  pm.environment.unset('createdCourseId');",
                   "});"
                 ]
               }
@@ -351,14 +352,14 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v2/courses/{{newCourseId}}",
+              "raw": "{{baseUrl}}/v2/courses/{{createdCourseId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "v2",
                 "courses",
-                "{{newCourseId}}"
+                "{{createdCourseId}}"
               ]
             }
           }
@@ -369,46 +370,7 @@
       "name": "3-Tasks",
       "item": [
         {
-          "name": "TC-03 - GET Tasks dengan Token (200)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('GET /v2/tasks berhasil dengan format data dan meta', () => {",
-                  "  pm.response.to.have.status(200);",
-                  "  const json = pm.response.json();",
-                  "  pm.expect(json.data).to.be.an('array');",
-                  "  pm.expect(json.meta).to.have.property('version', 'v2');",
-                  "  pm.expect(json.meta).to.have.property('total');",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/v2/tasks",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "v2",
-                "tasks"
-              ]
-            }
-          }
-        },
-        {
-          "name": "TC-04 - GET Tasks Tanpa API Key (401)",
+          "name": "TC-04a - GET Tasks Tanpa x-api-key (401)",
           "event": [
             {
               "listen": "test",
@@ -447,7 +409,7 @@
           }
         },
         {
-          "name": "TC-05 - GET Tasks Tanpa Token (401)",
+          "name": "TC-04b - GET Tasks Tanpa Bearer Token (401)",
           "event": [
             {
               "listen": "test",
@@ -478,19 +440,68 @@
           }
         },
         {
-          "name": "TC-06 - POST Task Valid (201)",
+          "name": "TC-04c - GET Tasks dengan Token (200)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Task baru berhasil dibuat dan newTaskId tersimpan', () => {",
+                  "pm.test('GET /v2/tasks berhasil dengan format data dan meta', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.data).to.be.an('array');",
+                  "  pm.expect(json.meta).to.have.property('version', 'v2');",
+                  "  pm.expect(json.meta).to.have.property('total');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v2/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v2",
+                "tasks"
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC-05a - POST Task Valid (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('testTaskTitle', 'Uji Runner Postman ' + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Task baru berhasil dibuat dan createdTaskId tersimpan', () => {",
                   "  pm.response.to.have.status(201);",
                   "  pm.expect(pm.response.headers.has('Location')).to.be.true;",
                   "  const body = pm.response.json();",
                   "  pm.expect(body.data).to.have.property('id');",
-                  "  pm.environment.set('newTaskId', body.data.id);",
+                  "  pm.expect(body.data.deadline).to.be.an('object');",
+                  "  pm.environment.set('createdTaskId', body.data.id);",
                   "});"
                 ]
               }
@@ -510,7 +521,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Uji Runner Postman Rekayasa API\",\n  \"description\": \"Task sementara untuk pengujian repeatable\",\n  \"courseId\": 1,\n  \"priority\": \"high\",\n  \"deadline\": \"2026-12-25\",\n  \"tags\": [\"postman\", \"runner\"]\n}",
+              "raw": "{\n  \"title\": \"{{testTaskTitle}}\",\n  \"description\": \"Task sementara untuk pengujian repeatable\",\n  \"courseId\": 1,\n  \"priority\": \"high\",\n  \"deadline\": \"2026-12-25\",\n  \"tags\": [\"postman\", \"runner\"]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -530,7 +541,7 @@
           }
         },
         {
-          "name": "TC-07 - POST Task Body Tidak Valid (400)",
+          "name": "TC-05b - POST Task Body Tidak Valid (400)",
           "event": [
             {
               "listen": "test",
@@ -579,7 +590,7 @@
           }
         },
         {
-          "name": "TC-08 - GET Task ID Tidak Ada (404)",
+          "name": "TC-05c - GET Task ID Tidak Ada (404)",
           "event": [
             {
               "listen": "test",
@@ -616,7 +627,7 @@
           }
         },
         {
-          "name": "TC-12 - GET Task Deadline Info (200)",
+          "name": "TC-05d - GET Task Deadline Info (200)",
           "event": [
             {
               "listen": "test",
@@ -644,21 +655,21 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v2/tasks/{{newTaskId}}/deadline-info",
+              "raw": "{{baseUrl}}/v2/tasks/{{createdTaskId}}/deadline-info",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "v2",
                 "tasks",
-                "{{newTaskId}}",
+                "{{createdTaskId}}",
                 "deadline-info"
               ]
             }
           }
         },
         {
-          "name": "TC-09 - DELETE Task oleh Mahasiswa (403)",
+          "name": "TC-05e - DELETE Task oleh Mahasiswa (403)",
           "event": [
             {
               "listen": "test",
@@ -682,20 +693,20 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v2/tasks/{{newTaskId}}",
+              "raw": "{{baseUrl}}/v2/tasks/{{createdTaskId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "v2",
                 "tasks",
-                "{{newTaskId}}"
+                "{{createdTaskId}}"
               ]
             }
           }
         },
         {
-          "name": "TC-10 - DELETE Task oleh Admin (200)",
+          "name": "TC-05f - DELETE Task Cleanup oleh Admin (200)",
           "event": [
             {
               "listen": "test",
@@ -705,8 +716,8 @@
                   "pm.test('Admin berhasil menghapus task uji (200)', () => {",
                   "  pm.response.to.have.status(200);",
                   "  const json = pm.response.json();",
-                  "  pm.expect(json.data.id).to.equal(pm.environment.get('newTaskId'));",
-                  "  pm.environment.unset('newTaskId');",
+                  "  pm.expect(json.data.id).to.equal(pm.environment.get('createdTaskId'));",
+                  "  pm.environment.unset('createdTaskId');",
                   "});"
                 ]
               }
@@ -721,14 +732,14 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v2/tasks/{{newTaskId}}",
+              "raw": "{{baseUrl}}/v2/tasks/{{createdTaskId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "v2",
                 "tasks",
-                "{{newTaskId}}"
+                "{{createdTaskId}}"
               ]
             }
           }
@@ -739,19 +750,21 @@
       "name": "4-GraphQL",
       "item": [
         {
-          "name": "TC-13 - POST GraphQL Query Tasks (200)",
+          "name": "TC-06 - POST GraphQL Query Courses, Tasks & Task by ID (200)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('GraphQL query tasks berhasil mengembalikan data.tasks', () => {",
+                  "pm.test('GraphQL query courses, tasks, dan task(id) berhasil', () => {",
                   "  pm.response.to.have.status(200);",
                   "  const json = pm.response.json();",
                   "  pm.expect(json.errors).to.be.undefined;",
-                  "  pm.expect(json.data).to.have.property('tasks');",
+                  "  pm.expect(json.data.courses).to.be.an('array');",
                   "  pm.expect(json.data.tasks).to.be.an('array');",
+                  "  pm.expect(json.data.task).to.be.an('object');",
+                  "  pm.expect(json.data.task.id).to.equal('task-utama-kelompok1');",
                   "});"
                 ]
               }
@@ -771,7 +784,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"query\": \"query { tasks { id title status deadline course { kode nama } } }\"\n}",
+              "raw": "{\n  \"query\": \"query { courses { id kode nama semester } tasks { id title status deadline course { kode nama } } task(id: \\\"task-utama-kelompok1\\\") { id title course { kode nama } } }\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -792,10 +805,10 @@
       ]
     },
     {
-      "name": "5-Versioning",
+      "name": "5-v1",
       "item": [
         {
-          "name": "TC-11 - GET /v1/tasks Deprecated & Sunset (200)",
+          "name": "TC-07 - GET /v1/tasks Deprecated & Sunset (200)",
           "event": [
             {
               "listen": "test",
@@ -818,12 +831,7 @@
           ],
           "request": {
             "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
+            "header": [],
             "url": {
               "raw": "{{baseUrl}}/v1/tasks",
               "host": [

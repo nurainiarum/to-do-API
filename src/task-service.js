@@ -7,6 +7,7 @@ class TaskValidationError extends Error {
   constructor(errors) {
     super(errors.join('; '));
     this.name = 'TaskValidationError';
+    this.status = 400;
   }
 }
 
@@ -14,16 +15,20 @@ function generateId() {
   return `task-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
 }
 
+/**
+ * Membuat dan menyimpan task baru setelah validasi (siap dipakai bersama oleh REST dan GraphQL).
+ */
 function createTask(input, ownerId) {
   const errors = validateTask(input, false);
   if (errors.length) {
     throw new TaskValidationError(errors);
   }
 
-  const course = store.read('courses').find((item) => String(item.id) === String(input.courseId));
+  const course = store.read('courses').find((c) => String(c.id) === String(input.courseId));
   const tasks = store.read('tasks');
   const now = new Date().toISOString();
-  const task = {
+
+  const newTask = {
     id: generateId(),
     courseId: course.id,
     ownerId: ownerId || input.ownerId || 'user-mahasiswa1',
@@ -37,9 +42,9 @@ function createTask(input, ownerId) {
     updatedAt: now,
   };
 
-  tasks.push(task);
+  tasks.push(newTask);
   store.write('tasks', tasks);
-  return task;
+  return newTask;
 }
 
 module.exports = { createTask, TaskValidationError };

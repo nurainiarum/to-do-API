@@ -84,17 +84,17 @@ RESTful & GraphQL API untuk manajemen tugas kuliah per mata kuliah bagi mahasisw
 | Metode | Path | Role | Keterangan |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/v2/auth/login` | Publik (API Key) | Login pengguna dan mengembalikan JWT token |
-| `GET` | `/v2/courses` | API Key | Mengambil daftar semua mata kuliah |
-| `GET` | `/v2/courses/:id` | API Key | Mengambil detail mata kuliah berdasarkan `id` |
+| `GET` | `/v2/courses` | `mahasiswa`, `admin` | Mengambil daftar semua mata kuliah |
+| `GET` | `/v2/courses/:id` | `mahasiswa`, `admin` | Mengambil detail mata kuliah berdasarkan `id` |
 | `POST` | `/v2/courses` | `admin` | Menambahkan mata kuliah baru (`201` + header `Location`, `409` jika `kode` bentrok) |
 | `PUT` | `/v2/courses/:id` | `admin` | Memperbarui data mata kuliah |
 | `DELETE` | `/v2/courses/:id` | `admin` | Menghapus mata kuliah (`200`, atau `409` jika masih dipakai oleh `tasks`) |
-| `GET` | `/v2/tasks` | API Key | Mengambil daftar tugas; mendukung filter `?status=`, `?priority=`, `?courseId=` |
-| `GET` | `/v2/tasks/:id` | API Key | Mengambil detail tugas berdasarkan `id` |
-| `GET` | `/v2/tasks/:id/deadline-info` | API Key | Info hari libur nasional (Nager.Date) dan prakiraan cuaca Palu (Open-Meteo) |
+| `GET` | `/v2/tasks` | `mahasiswa` (milik sendiri), `admin` | Mengambil daftar tugas; mendukung filter `?status=`, `?priority=`, `?courseId=` |
+| `GET` | `/v2/tasks/:id` | `mahasiswa` (milik sendiri), `admin` | Mengambil detail tugas berdasarkan `id` |
+| `GET` | `/v2/tasks/:id/deadline-info` | `mahasiswa` (milik sendiri), `admin` | Info hari libur nasional (Nager.Date) dan prakiraan cuaca Palu (Open-Meteo) |
 | `POST` | `/v2/tasks` | `mahasiswa`, `admin` | Membuat tugas baru (`201` + header `Location`, `400` jika `courseId` tidak ditemukan) |
 | `PUT` | `/v2/tasks/:id` | `mahasiswa` (milik sendiri), `admin` | Memperbarui tugas berdasarkan `id` |
-| `DELETE` | `/v2/tasks/:id` | `mahasiswa` (milik sendiri), `admin` | Menghapus tugas berdasarkan `id` (`200` JSON) |
+| `DELETE` | `/v2/tasks/:id` | `admin` | Menghapus tugas berdasarkan `id` (`200` JSON) |
 
 `GET /v2/tasks/:id/deadline-info` memakai wrapper `{ data, meta }`. Di dalam `data`, `task.deadline` tetap mengikuti kontrak v2 `{ date, isHoliday, holidayName }`, sedangkan `holidayInfo` dan `weatherInfo` memuat hasil Nager.Date dan Open-Meteo. `holidayAvailable` dan `weatherInfo.available` menandakan ketersediaan layanan; `holidayInfo` bernilai `null` jika tanggal bukan hari libur atau Nager.Date tidak tersedia.
 
@@ -109,9 +109,9 @@ Semua response `/v1` menyertakan header `Sunset: Thu, 31 Dec 2026 23:59:59 GMT`,
 ### Endpoint GraphQL
 | Metode | Path | Role | Keterangan |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/graphql` | Bearer token | Query dan mutation untuk `courses` dan `tasks`; mahasiswa hanya melihat task miliknya, admin dapat melihat semua task |
+| `POST` | `/graphql` | `mahasiswa`, `admin` | Eksekusi query dan mutation GraphQL untuk `courses` dan `tasks` |
 
-Query dan mutation GraphQL memerlukan `Authorization: Bearer <token>`. Mutation `createTask` menetapkan `ownerId` dari token dan hanya menerima role `mahasiswa` atau `admin`.
+Seluruh query dan mutation pada `POST /graphql` wajib menyertakan `x-api-key` dan `Authorization: Bearer <token>`. Mahasiswa hanya melihat `task` miliknya, admin dapat melihat semua `task`, dan mutation `createTask` menetapkan `ownerId` otomatis dari token.
 
 ---
 
@@ -147,8 +147,18 @@ Seluruh respons error (4xx dan 5xx) menggunakan satu format seragam beserta kode
 
 | Header | Nilai | Keterangan |
 | :--- | :--- | :--- |
-| `x-api-key` | `<API_KEY dari .env>` | Wajib pada endpoint selain `/graphql` |
-| `Authorization` | `Bearer <token>` | Wajib untuk `/graphql` dan endpoint terlindungi lainnya |
+| `x-api-key` | `{{apiKey}}` (diatur di `.env`) | Wajib di semua request (termasuk `POST /graphql`) |
+| `Authorization` | `Bearer <token>` | Wajib untuk endpoint `/v2` selain `POST /v2/auth/login` dan wajib untuk `POST /graphql` (endpoint `GET /v1/*` cukup `x-api-key`) |
+
+## Aturan Keamanan
+
+- **Path login:** `POST /v2/auth/login`
+- **Role:** `admin` dan `mahasiswa`
+- **Masa berlaku token:** 1 jam (`3600` detik)
+- **Isi payload token:** `sub` (id user), `role`, `exp` (ditandatangani HMAC-SHA256)
+- **Penyimpanan password:** hash `scrypt` dengan salt acak per user (disimpan di `data/users.json`, tidak di-commit ke Git)
+- **Urutan pengecekan:** API key (`401`) → rute (`404`/`405`) → token JWT (`401`) → role & kepemilikan (`403`)
+- **Kepemilikan task:** `mahasiswa` hanya melihat dan mengubah task miliknya (`ownerId === userId`); `admin` dapat melihat semua task dan melakukan `DELETE` serta mengelola `courses`.
 
 ---
 
@@ -198,17 +208,22 @@ to-do-API/
 │   ├── store.js               # Utilitas baca/tulis berkas JSON di data/
 │   ├── http-utils.js          # Helper send() JSON dan readBody()
 │   ├── validate.js            # Validasi payload task dan course
-│   ├── auth.js                # Pembuatan dan verifikasi token autentikasi
-│   ├── middleware.js          # Autentikasi bearer token dan pemeriksaan role
-│   ├── task-service.js        # Validasi dan penyimpanan task bersama REST dan GraphQL
+│   ├── task-service.js        # Layanan pembuatan task bersama untuk REST dan GraphQL
+│   ├── external.js            # Integrasi Public API Nager.Date dan Open-Meteo Palu
+│   ├── graphql.js             # Schema dan handler endpoint POST /graphql
+│   ├── auth.js                # Hash password (scrypt) dan JWT HMAC-SHA256
+│   ├── middleware.js          # Validasi API key, authenticate, requireRole
+│   ├── access.js              # Aturan role per metode dan path (rolesFor)
 │   ├── router.js              # Pendaftaran route dan matching (404 & 405 Allow)
 │   ├── routes.js              # Daftar seluruh endpoint API (/v1, /v2, /graphql)
-│   ├── graphql.js             # Schema dan resolver GraphQL untuk courses dan tasks
 │   ├── versions.js            # Transformasi toV1, wrapper wrapV2, dan header Sunset
 │   └── handlers/
+│       ├── auth.js            # Handler login (POST /v2/auth/login)
 │       ├── courses.js         # Handler CRUD resource courses
 │       └── tasks.js           # Handler CRUD resource tasks dan relasi courseId
 ├── test/                      # Pengujian otomatis (node --test)
+│   └── fixtures/users.json    # Akun uji untuk CI tanpa data/users.json
+├── buat-user.js               # Skrip CLI pembuat akun ke data/users.json
 ├── .env.example               # Template variabel environment (tanpa nilai rahasia)
 ├── .gitignore                 # Mengabaikan node_modules/, .env, dan data/users.json
 ├── package.json

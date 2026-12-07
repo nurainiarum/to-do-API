@@ -2,6 +2,7 @@
 
 const {
   GraphQLID,
+  GraphQLInt,
   GraphQLList,
   GraphQLNonNull,
   GraphQLObjectType,
@@ -24,6 +25,7 @@ CourseType = new GraphQLObjectType({
     kode: { type: GraphQLString },
     nama: { type: GraphQLString },
     dosen: { type: GraphQLString },
+    semester: { type: GraphQLInt },
     tasks: {
       type: new GraphQLList(TaskType),
       resolve: (course, _, user) =>
@@ -42,7 +44,10 @@ TaskType = new GraphQLObjectType({
   name: 'Task',
   fields: () => ({
     id: { type: GraphQLID },
+    courseId: { type: GraphQLID },
+    ownerId: { type: GraphQLID },
     title: { type: GraphQLString },
+    description: { type: GraphQLString },
     status: { type: GraphQLString },
     priority: { type: GraphQLString },
     deadline: { type: GraphQLString },
@@ -97,6 +102,9 @@ const MutationType = new GraphQLObjectType({
       args: {
         courseId: { type: new GraphQLNonNull(GraphQLID) },
         title: { type: new GraphQLNonNull(GraphQLString) },
+        description: { type: GraphQLString },
+        priority: { type: GraphQLString },
+        status: { type: GraphQLString },
         deadline: { type: GraphQLString },
       },
       resolve: (_, args, user) => {

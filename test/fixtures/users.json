@@ -1,0 +1,20 @@
+[
+  {
+    "id": "user-admin",
+    "username": "admin",
+    "passwordHash": "8aba43dfe6bf347472b560503ce990b6:569626e23977bd628d4548b902fc52cf96d3aa8150b6bc9cfebd6c48e97f428e31835f47fd5b631c7d52e0782ff738dc9ff097b21d5a1e8625049ca1663eb0b7",
+    "role": "admin"
+  },
+  {
+    "id": "user-mahasiswa1",
+    "username": "mahasiswa1",
+    "passwordHash": "b63948dbd56da56d15227b0e24c90fc8:cf403ffd1a604e9f4e8d4e95580982698b2e8e6755ee103b1836a72aa889643ffefeddc5f3ed4fd33786ea18af556d222bd9bbf05ef232dc2d942151d511d69f",
+    "role": "mahasiswa"
+  },
+  {
+    "id": "user-mahasiswa2",
+    "username": "mahasiswa2",
+    "passwordHash": "1553a50e3a7864c09b20bf10073a0bd5:ce1e673fb974b262359f75f6248750dba1cdd589bb4a336ada0faca1e4ccd7749935d7b07a22b6456b62d66e88e957db55c8eb6141940121e3d74ecd50a0689a",
+    "role": "mahasiswa"
+  }
+]

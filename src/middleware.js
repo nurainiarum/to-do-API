@@ -1,3 +1,4 @@
+
 'use strict';
 
 const crypto = require('crypto');
@@ -12,21 +13,27 @@ const httpError = (status, message) => {
 exports.httpError = httpError;
 
 exports.checkApiKey = (req) => {
-  const given = Buffer.from(String(req.headers['x-api-key'] || ''));
-  const real = Buffer.from(String(process.env.API_KEY || ''));
+  const given = Buffer.from(
+    String(req.headers['x-api-key'] || '')
+  );
 
-  if (
-    !real.length ||
-    given.length !== real.length ||
-    !crypto.timingSafeEqual(given, real)
-  ) {
+  const real = Buffer.from(
+    String(process.env.API_KEY || '')
+  );
+
+  if (!real.length ||
+      given.length !== real.length ||
+      !crypto.timingSafeEqual(given, real)) {
     throw httpError(401, 'API key tidak valid');
   }
 };
 
 exports.authenticate = (req) => {
-  const header = req.headers.authorization || '';
-  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+  const header = req.headers['authorization'] || '';
+  const token = header.startsWith('Bearer ')
+    ? header.slice(7)
+    : '';
+
   const payload = auth.verifyToken(token);
 
   if (!payload) {
@@ -35,7 +42,7 @@ exports.authenticate = (req) => {
 
   return {
     userId: payload.sub,
-    role: payload.role,
+    role: payload.role
   };
 };
 
@@ -44,3 +51,4 @@ exports.requireRole = (ctx, roles) => {
     throw httpError(403, 'Akses ditolak untuk role ini');
   }
 };
+

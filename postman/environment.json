@@ -1,0 +1,67 @@
+{
+  "id": "e6f2c7c0-4a4b-4b68-9f1a-000000000001",
+  "name": "local",
+  "values": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "apiKey",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "mhsToken",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "adminUser",
+      "value": "admin",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "adminPass",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "mahasiswaUser",
+      "value": "mahasiswa1",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "mahasiswaPass",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "createdCourseId",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "createdTaskId",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    }
+  ],
+  "_postman_variable_scope": "environment"
+}

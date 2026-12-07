@@ -5,19 +5,15 @@ const store = require('../store');
 const { send, readBody } = require('../http-utils');
 const { getHoliday, getWeather } = require('../external');
 const {
-  VALID_PRIORITIES,
   extractDeadlineDate,
   validateTask,
 } = require('../validate');
+const { createTask, TaskValidationError } = require('../task-service');
 const { V1_HEADERS, toV1, toV2Task, wrapV2 } = require('../versions');
-
-function generateId() {
-  return `task-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-}
 
 // Memeriksa kepemilikan task
 function isOwner(task, ctx) {
-  return task.ownerId === ctx.userId;
+  return String(task.ownerId) === String(ctx.userId);
 }
 
 // Admin dapat mengakses semua task.
@@ -26,10 +22,15 @@ function canAccessTask(task, ctx) {
   return ctx.role === 'admin' || isOwner(task, ctx);
 }
 
-function forbidden(res) {
-  return send(res, 403, {
-    error: 'Kamu tidak memiliki akses ke tugas ini',
-  });
+function forbidden(res, headers = {}) {
+  return send(
+    res,
+    403,
+    {
+      error: 'Kamu tidak memiliki akses ke tugas ini',
+    },
+    headers
+  );
 }
 
 // Mengambil daftar task sesuai role dan filter
@@ -41,7 +42,7 @@ function filterTasks(req, ctx) {
 
   let result = store.read('tasks');
 
-  if (ctx.role !== 'admin') {
+  if (ctx && ctx.role && ctx.role !== 'admin') {
     result = result.filter((t) => isOwner(t, ctx));
   }
 
@@ -95,7 +96,9 @@ exports.getByIdV1 = async (req, res, params, ctx) => {
     );
   }
 
-  if (!canAccessTask(task, ctx)) return forbidden(res);
+  if (ctx && ctx.role && !canAccessTask(task, ctx)) {
+    return forbidden(res, V1_HEADERS);
+  }
 
   return send(res, 200, { success: true, data: toV1(task) }, V1_HEADERS);
 };
@@ -125,7 +128,9 @@ exports.getById = async (req, res, params, ctx) => {
     });
   }
 
-  if (!canAccessTask(task, ctx)) return forbidden(res);
+  if (ctx && ctx.role && !canAccessTask(task, ctx)) {
+    return forbidden(res, V1_HEADERS);
+  }
 
   return send(res, 200, wrapV2(toV2Task(task)));
 };
@@ -143,7 +148,9 @@ exports.deadlineInfo = async (req, res, params, ctx) => {
   }
 
   // Tetap menerapkan pemeriksaan hak akses
-  if (!canAccessTask(task, ctx)) return forbidden(res);
+  if (ctx && ctx.role && !canAccessTask(task, ctx)) {
+    return forbidden(res, V1_HEADERS);
+  }
 
   const dateStr = extractDeadlineDate(task.deadline);
 
@@ -217,43 +224,17 @@ exports.create = async (req, res, params, ctx) => {
     return send(res, 400, { error: 'JSON tidak valid' });
   }
 
-  const errors = validateTask(body, false);
-
-  if (errors.length) {
-    return send(res, 400, { error: errors.join('; ') });
+  let newTask;
+  try {
+    const ownerId =
+      (ctx && (ctx.userId || (ctx.user && ctx.user.id))) || body.ownerId;
+    newTask = createTask(body, ownerId);
+  } catch (err) {
+    if (err instanceof TaskValidationError) {
+      return send(res, 400, { error: err.message });
+    }
+    throw err;
   }
-
-  const course = store.read('courses').find(
-    (c) => String(c.id) === String(body.courseId)
-  );
-
-  if (!course) {
-    return send(res, 404, { error: 'Course tidak ditemukan' });
-  }
-
-  const tasks = store.read('tasks');
-  const now = new Date().toISOString();
-
-  const newTask = {
-    id: generateId(),
-    courseId: course.id,
-    ownerId: ctx.userId,
-    title: body.title.trim(),
-    description:
-      typeof body.description === 'string' ? body.description.trim() : '',
-    priority: VALID_PRIORITIES.includes(body.priority)
-      ? body.priority
-      : 'medium',
-    status: body.status || 'pending',
-    deadline: extractDeadlineDate(body.deadline),
-    tags: Array.isArray(body.tags) ? body.tags : [],
-    createdAt: now,
-    updatedAt: now,
-  };
-
-  tasks.push(newTask);
-  store.write('tasks', tasks);
-
   return send(
     res,
     201,

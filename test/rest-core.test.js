@@ -1,21 +1,27 @@
 
 'use strict';
 
+process.env.API_KEY = process.env.API_KEY || 'test-api-key';
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret';
+process.env.USERS_FILE = process.env.USERS_FILE || 'test/fixtures/users.json';
+
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
+const os = require('os');
 const fs = require('fs');
 const path = require('path');
+
+const tmpDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'todo-api-rest-'));
+const srcDataDir = path.join(__dirname, '..', 'data');
+fs.copyFileSync(path.join(srcDataDir, 'tasks.json'), path.join(tmpDataDir, 'tasks.json'));
+fs.copyFileSync(path.join(srcDataDir, 'courses.json'), path.join(tmpDataDir, 'courses.json'));
+process.env.DATA_DIR = tmpDataDir;
 
 const server = require('../server');
 const { createToken } = require('../src/auth');
 
-const tasksFile = path.join(__dirname, '..', 'data', 'tasks.json');
-const coursesFile = path.join(__dirname, '..', 'data', 'courses.json');
-
 let baseUrl;
-let originalTasks;
-let originalCourses;
 let adminToken;
 let mahasiswaToken;
 let mahasiswaLainToken;
@@ -130,13 +136,6 @@ function requestWithHeaders(method, reqPath, headers = {}, body = null) {
 }
 
 test.before(async () => {
-  originalTasks = fs.readFileSync(tasksFile, 'utf8');
-  originalCourses = fs.readFileSync(coursesFile, 'utf8');
-
-  if (!process.env.API_KEY || !process.env.JWT_SECRET) {
-    throw new Error('API_KEY dan JWT_SECRET harus tersedia untuk pengujian');
-  }
-
   adminToken = createToken({
     id: 'test-admin',
     role: 'admin',
@@ -162,10 +161,8 @@ test.before(async () => {
 });
 
 test.after(async () => {
-  fs.writeFileSync(tasksFile, originalTasks, 'utf8');
-  fs.writeFileSync(coursesFile, originalCourses, 'utf8');
-
   await new Promise((resolve) => server.close(resolve));
+  fs.rmSync(tmpDataDir, { recursive: true, force: true });
 });
 
 // ==========================================

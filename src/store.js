@@ -3,9 +3,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const DATA_DIR = path.join(__dirname, '..', 'data');
-
-const filePath = (name) => path.join(DATA_DIR, `${name}.json`);
+const DEFAULT_DATA_DIR = path.join(__dirname, '..', 'data');
+const dataDir = () => process.env.DATA_DIR || DEFAULT_DATA_DIR;
+const filePath = (name) => path.join(dataDir(), `${name}.json`);
 
 /**
  * Membaca array data dari file JSON di folder data/.
@@ -24,8 +24,9 @@ exports.read = (name) => {
  * Menulis data ke file JSON di folder data/ dengan format rapi.
  */
 exports.write = (name, data) => {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+  const dir = dataDir();
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
   }
   fs.writeFileSync(filePath(name), JSON.stringify(data, null, 2), 'utf8');
 };
